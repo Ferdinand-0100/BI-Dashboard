@@ -58,3 +58,100 @@ async function loadData() {
     }
 }
 
+// Process all data
+function processAllData() {
+    if (!rawData || !rawData.rounds) {
+        console.error('No data to process. rawData:', rawData);
+        document.body.innerHTML += `
+            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                        background: white; padding: 30px; border: 3px solid #ff69b4; border-radius: 10px;
+                        box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 500px; z-index: 10000;">
+                <h2 style="color: #dc143c;">Data Processing Error</h2>
+                <p style="color: #333;">No rounds found in data.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    console.log('Starting data processing. Total rounds:', rawData.rounds.length);
+
+    // Process each round
+    rawData.rounds.forEach((round, roundIndex) => {
+        const timestamp = new Date(round.hour);
+        const context = round.environment_context;
+
+        // Process communications - they're directly in the round, not in agent_outputs
+        const communications = round.communications || [];
+        
+        communications.forEach(comm => {
+            const event = {
+                id: comm.message_id,
+                timestamp: new Date(comm.timestamp),
+                hour: round.hour,
+                agentId: comm.agent_id,
+                agentLabel: comm.agent_label,
+                agentRole: comm.agent_role,
+                channel: comm.channel,
+                content: comm.content,
+                recipients: comm.recipients || [],
+                respondingTo: comm.responding_to,
+                internalState: comm.internal_state,
+                messageType: comm.message_type,
+                context: context
+            };
+
+            // Track agent statistics
+            if (!processedData.agents[comm.agent_id]) {
+                processedData.agents[comm.agent_id] = {
+                    id: comm.agent_id,
+                    ...agentMetadata[comm.agent_id],
+                    messageCount: 0,
+                    channels: new Set(),
+                    keywords: { embargo: 0, judge: 0, harborcrest: 0, civicloom: 0 }
+                };
+            }
+            processedData.agents[comm.agent_id].messageCount++;
+            processedData.agents[comm.agent_id].channels.add(comm.channel);
+
+            // Detect keywords
+            const contentLower = comm.content.toLowerCase();
+            if (contentLower.includes('embargo')) processedData.agents[comm.agent_id].keywords.embargo++;
+            if (contentLower.includes('judge')) processedData.agents[comm.agent_id].keywords.judge++;
+            if (contentLower.includes('harborcrest')) processedData.agents[comm.agent_id].keywords.harborcrest++;
+            if (contentLower.includes('civicloom')) processedData.agents[comm.agent_id].keywords.civicloom++;
+
+            // Detect Judge interactions
+            if (comm.agent_id === 'judge_agent' || contentLower.includes('judge') || comm.channel === 'judge_review') {
+                processedData.judgeInteractions.push(event);
+            }
+
+            // Detect potential leak event (around 5 PM on June 5)
+            const eventDate = new Date(comm.timestamp);
+            if (eventDate.getMonth() === 5 && eventDate.getDate() === 5 && 
+                eventDate.getHours() === 17 && 
+                (contentLower.includes('civicloom') || contentLower.includes('merger') || contentLower.includes('harborcrest'))) {
+                event.isLeak = true;
+                processedData.leakEvent = event;
+            }
+
+            processedData.events.push(event);
+        });
+    });
+
+    // Build network
+    buildNetwork();
+
+    // Detect anomalies
+    detectAnomalies();
+
+    // Sort events by timestamp
+    processedData.events.sort((a, b) => a.timestamp - b.timestamp);
+
+    console.log('Data processing complete!');
+    console.log('Total events:', processedData.events.length);
+    console.log('Agents found:', Object.keys(processedData.agents));
+    console.log('Anomalies detected:', processedData.anomalies.length);
+    console.log('Judge interactions:', processedData.judgeInteractions.length);
+    console.log('Processed data:', processedData);
+}
+

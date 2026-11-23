@@ -2,19 +2,568 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Dataset Explorer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VAST Challenge 2026 MC1 — Dataset Explorer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #fff; color: #333; }
-        .header { background: linear-gradient(135deg, #ffb3d9, #ff85c0); padding: 40px; color: #fff; }
-        .header h1 { font-size: 2.2em; }
+        /* ── Reset & Base ──────────────────────────────────────────── */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --pink-100: #fff0f5; --pink-200: #ffe4e1; --pink-300: #ffb3d9;
+            --pink-400: #ff85c0; --pink-500: #ff69b4; --pink-600: #e0569d;
+            --red: #dc143c; --bg: #ffffff; --text: #333; --text-muted: #666;
+            --radius: 10px; --shadow: 0 4px 18px rgba(255,182,193,0.22);
+        }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+        a { color: var(--pink-500); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        /* ── Header ────────────────────────────────────────────────── */
+        .header {
+            background: linear-gradient(135deg, var(--pink-300) 0%, var(--pink-400) 50%, var(--pink-500) 100%);
+            padding: 44px 40px 36px; color: #fff; position: relative; overflow: hidden;
+        }
+        .header::after {
+            content: ''; position: absolute; right: -60px; top: -60px;
+            width: 320px; height: 320px; border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+        }
+        .header h1 { font-size: 2.6em; font-weight: 800; letter-spacing: -0.02em; }
+        .header .subtitle { font-size: 1.15em; opacity: 0.92; margin-top: 6px; }
+        .header .back-link { position: absolute; top: 20px; right: 30px; color: #fff; font-weight: 600; font-size: 0.95em; }
+        .header .back-link:hover { text-decoration: underline; }
+
+        .hero-stats { display: flex; gap: 20px; margin-top: 28px; flex-wrap: wrap; }
+        .hero-stat { background: rgba(255,255,255,0.18); backdrop-filter: blur(6px); border-radius: 10px; padding: 16px 28px; min-width: 150px; }
+        .hero-stat .num { font-size: 2.2em; font-weight: 800; line-height: 1.1; }
+        .hero-stat .lbl { font-size: 0.85em; opacity: 0.88; letter-spacing: 0.5px; }
+
+        /* ── Navigation ────────────────────────────────────────────── */
+        .nav-tabs {
+            display: flex; background: var(--pink-100); border-bottom: 2px solid var(--pink-300);
+            position: sticky; top: 0; z-index: 100; overflow-x: auto;
+        }
+        .nav-tab {
+            padding: 16px 28px; cursor: pointer; background: transparent; border: none;
+            color: var(--text-muted); font-size: 0.95em; font-weight: 600; white-space: nowrap;
+            border-bottom: 3px solid transparent; transition: all 0.25s;
+        }
+        .nav-tab:hover { background: rgba(255,182,193,0.18); color: var(--text); }
+        .nav-tab.active { color: var(--pink-500); border-bottom-color: var(--pink-500); background: rgba(255,182,193,0.28); }
+
+        /* ── Tab content ───────────────────────────────────────────── */
+        .tab-content { display: none; padding: 32px; animation: fadeIn 0.35s; max-width: 1400px; margin: 0 auto; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ── Panels ────────────────────────────────────────────────── */
+        .panel {
+            background: var(--pink-100); border-radius: var(--radius); padding: 28px;
+            margin-bottom: 28px; box-shadow: var(--shadow); border: 1px solid var(--pink-200);
+        }
+        .panel h2 { color: var(--pink-500); font-size: 1.6em; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 2px solid var(--pink-300); }
+        .panel h3 { color: var(--pink-400); font-size: 1.2em; margin: 18px 0 10px; }
+        .panel p { color: var(--text-muted); margin-bottom: 14px; }
+
+        /* ── Grids ─────────────────────────────────────────────────── */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        @media (max-width: 1100px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+        /* ── Stat cards ────────────────────────────────────────────── */
+        .stat-card {
+            background: linear-gradient(135deg, #fff 0%, var(--pink-100) 100%);
+            padding: 22px; border-radius: var(--radius); text-align: center;
+            border: 2px solid var(--pink-300); transition: transform 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-3px); }
+        .stat-value { font-size: 2.4em; font-weight: 800; color: var(--pink-500); line-height: 1.1; margin: 8px 0; }
+        .stat-label { font-size: 0.82em; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.2px; }
+
+        /* ── Tables ────────────────────────────────────────────────── */
+        table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--pink-200); font-size: 0.92em; }
+        th { background: var(--pink-100); color: var(--pink-500); font-weight: 700; text-transform: uppercase; font-size: 0.82em; letter-spacing: 0.8px; position: sticky; top: 0; }
+        tr:hover { background: rgba(255,182,193,0.08); }
+
+        /* ── Charts ────────────────────────────────────────────────── */
+        .chart-container { position: relative; height: 380px; margin: 16px 0; }
+        .chart-container.tall { height: 480px; }
+
+        /* ── Agent cards ────────────────────────────────────────────── */
+        .agent-card {
+            background: #fff; border-radius: var(--radius); padding: 22px;
+            border: 2px solid var(--pink-200); position: relative; overflow: hidden; transition: all 0.25s;
+        }
+        .agent-card:hover { border-color: var(--pink-500); box-shadow: 0 6px 24px rgba(255,105,180,0.18); }
+        .agent-card .agent-color-bar { position: absolute; top: 0; left: 0; right: 0; height: 5px; }
+        .agent-card .agent-name { font-size: 1.15em; font-weight: 700; margin-top: 10px; }
+        .agent-card .agent-role { font-size: 0.88em; color: var(--text-muted); }
+        .agent-card .agent-seniority {
+            display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.72em;
+            font-weight: 700; margin-top: 6px; color: #fff;
+        }
+        .agent-card .agent-stats { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .agent-card .agent-stat { text-align: center; }
+        .agent-card .agent-stat .n { font-size: 1.5em; font-weight: 800; color: var(--pink-500); }
+        .agent-card .agent-stat .l { font-size: 0.72em; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+        /* ── Channel pills ─────────────────────────────────────────── */
+        .pill { display: inline-block; padding: 4px 14px; border-radius: 14px; font-size: 0.82em; font-weight: 600; margin: 3px 4px 3px 0; }
+        .pill.comms_huddle { background: #e8f5e9; color: #2e7d32; }
+        .pill.one_on_one_chat { background: #e3f2fd; color: #1565c0; }
+        .pill.side_huddle { background: #fff3e0; color: #ef6c00; }
+        .pill.personal_post { background: #fce4ec; color: #c62828; }
+        .pill.official_post { background: #ede7f6; color: #4527a0; }
+        .pill.anonymous_post { background: #f3e5f5; color: #6a1b9a; }
+
+        /* ── Schema tree ───────────────────────────────────────────── */
+        .schema-tree { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.88em; line-height: 1.9; }
+        .schema-tree .key { color: var(--pink-500); font-weight: 600; }
+        .schema-tree .type { color: #666; font-style: italic; }
+        .schema-tree .indent { padding-left: 24px; border-left: 2px solid var(--pink-200); margin-left: 8px; }
+        .schema-tree .comment { color: #999; font-size: 0.85em; }
+
+        /* ── Data browser ──────────────────────────────────────────── */
+        .round-browser { max-height: 700px; overflow-y: auto; }
+        .round-card {
+            background: #fff; border: 1px solid var(--pink-200); border-radius: 8px;
+            margin-bottom: 12px; overflow: hidden; transition: all 0.2s;
+        }
+        .round-header {
+            padding: 14px 18px; cursor: pointer; display: flex; justify-content: space-between;
+            align-items: center; background: var(--pink-100); font-weight: 600; font-size: 0.95em;
+            transition: background 0.2s;
+        }
+        .round-header:hover { background: var(--pink-200); }
+        .round-header .arrow { transition: transform 0.3s; font-size: 0.8em; color: var(--pink-500); }
+        .round-header .arrow.open { transform: rotate(90deg); }
+        .round-body { display: none; padding: 16px 18px; max-height: 500px; overflow-y: auto; }
+        .round-body.open { display: block; }
+        .msg-item {
+            padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--pink-300);
+            background: rgba(255,240,245,0.5); border-radius: 0 6px 6px 0; font-size: 0.9em;
+        }
+        .msg-item .msg-meta { font-size: 0.82em; color: var(--text-muted); margin-bottom: 6px; }
+        .msg-item .msg-meta span { margin-right: 12px; }
+        .msg-item .msg-content { color: var(--text); }
+        .msg-item .msg-thought {
+            margin-top: 8px; padding: 8px 12px; background: rgba(255,182,193,0.12);
+            border-radius: 6px; font-size: 0.88em; color: #666; font-style: italic; max-height: 120px; overflow-y: auto;
+        }
+
+        /* ── Filters ───────────────────────────────────────────────── */
+        .filters-bar {
+            background: #fff; border: 1px solid var(--pink-200); border-radius: 8px;
+            padding: 14px 18px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        }
+        .filters-bar label { font-size: 0.85em; font-weight: 600; color: var(--text-muted); margin-right: 4px; }
+        .filters-bar select, .filters-bar input[type="text"], .filters-bar input[type="number"] {
+            padding: 7px 12px; border: 2px solid var(--pink-300); border-radius: 6px;
+            font-size: 0.88em; color: var(--text); background: #fff; outline: none;
+        }
+        .filters-bar select:focus, .filters-bar input:focus { border-color: var(--pink-500); }
+        .filters-bar .btn {
+            padding: 7px 20px; background: var(--pink-500); color: #fff; border: none;
+            border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.88em; transition: background 0.2s;
+        }
+        .filters-bar .btn:hover { background: var(--pink-600); }
+        .filters-bar .btn-outline {
+            padding: 7px 16px; background: #fff; color: var(--pink-500); border: 2px solid var(--pink-300);
+            border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.88em; transition: all 0.2s;
+        }
+        .filters-bar .btn-outline:hover { border-color: var(--pink-500); background: var(--pink-100); }
+
+        /* ── Misc ──────────────────────────────────────────────────── */
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.72em; font-weight: 700; margin-left: 6px; color: #fff; }
+        .highlight-box {
+            background: rgba(255,182,193,0.15); border-left: 4px solid var(--pink-500);
+            padding: 16px 20px; border-radius: 0 8px 8px 0; margin: 14px 0;
+        }
+        .highlight-box strong { color: var(--pink-500); }
+
+        /* ── Company / Entity tags ─────────────────────────────────── */
+        .entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+        .entity-card {
+            background: #fff; border: 1px solid var(--pink-200); border-radius: 8px; padding: 18px;
+        }
+        .entity-card h4 { color: var(--pink-500); font-size: 1.05em; margin-bottom: 6px; }
+        .entity-card p { font-size: 0.88em; color: var(--text-muted); margin: 0; }
+
+        /* scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--pink-100); }
+        ::-webkit-scrollbar-thumb { background: var(--pink-300); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--pink-400); }
+
+        /* ── Search results highlight ──────────────────────────────── */
+        mark { background: rgba(255,105,180,0.25); color: inherit; padding: 1px 2px; border-radius: 2px; }
+
+        /* ── Table View specific ───────────────────────────────────── */
+        .data-table-wrap {
+            max-height: 75vh; overflow: auto; border: 1px solid var(--pink-200); border-radius: 8px;
+        }
+        .data-table-wrap table { margin: 0; }
+        .data-table-wrap th {
+            position: sticky; top: 0; z-index: 2; cursor: pointer; user-select: none;
+            background: var(--pink-100); white-space: nowrap;
+        }
+        .data-table-wrap th:hover { background: var(--pink-200); }
+        .data-table-wrap th .sort-arrow { font-size: 0.7em; margin-left: 4px; opacity: 0.5; }
+        .data-table-wrap th.sorted-asc .sort-arrow,
+        .data-table-wrap th.sorted-desc .sort-arrow { opacity: 1; color: var(--pink-500); }
+        .data-table-wrap td { font-size: 0.84em; vertical-align: top; }
+        .data-table-wrap td.content-cell { max-width: 400px; white-space: normal; word-break: break-word; }
+        .data-table-wrap td.thought-cell { max-width: 300px; white-space: normal; word-break: break-word; color: #888; font-style: italic; font-size: 0.8em; }
+        .data-table-wrap td.mono { font-family: 'Cascadia Code','Fira Code',monospace; font-size: 0.8em; white-space: nowrap; }
+        .table-status { padding: 10px 0; font-size: 0.88em; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .table-status .page-controls { display: flex; gap: 6px; align-items: center; }
+        .table-status .page-controls button {
+            padding: 4px 12px; border: 1px solid var(--pink-300); background: #fff; border-radius: 4px;
+            cursor: pointer; font-size: 0.88em; color: var(--text);
+        }
+        .table-status .page-controls button:hover { background: var(--pink-100); }
+        .table-status .page-controls button:disabled { opacity: 0.4; cursor: default; }
+        .table-status .page-controls button.active-page { background: var(--pink-500); color: #fff; border-color: var(--pink-500); }
     </style>
 </head>
 <body>
-    <div class="header">
-        <a href="index.html" class="back-link">&larr; Back to Investigation Dashboard</a>
-        <h1>Dataset Explorer</h1>
-        <div class="subtitle">VAST Challenge 2026 &mdash; Mini-Challenge 1</div>
+
+<!-- ================================================================
+     HEADER
+     ================================================================ -->
+<div class="header">
+    <a href="index.html" class="back-link">&larr; Back to Investigation Dashboard</a>
+    <h1>Dataset Explorer</h1>
+    <div class="subtitle">VAST Challenge 2026 &mdash; Mini-Challenge 1: Multi-Agent Crisis Communications</div>
+    <div class="hero-stats" id="hero-stats"></div>
+</div>
+
+<!-- ================================================================
+     NAVIGATION
+     ================================================================ -->
+<div class="nav-tabs" id="nav-tabs">
+    <button class="nav-tab active" data-tab="overview">Overview</button>
+    <button class="nav-tab" data-tab="schema">Data Schema</button>
+    <button class="nav-tab" data-tab="agents">Agents</button>
+    <button class="nav-tab" data-tab="channels">Channels</button>
+    <button class="nav-tab" data-tab="timeline">Round-by-Round</button>
+    <button class="nav-tab" data-tab="tableview">Table View</button>
+    <button class="nav-tab" data-tab="search">Search</button>
+</div>
+
+<!-- ================================================================
+     TAB: OVERVIEW
+     ================================================================ -->
+
+<div class="nav-tabs" id="nav-tabs">
+    <button class="nav-tab active" data-tab="overview">Overview</button>
+    <button class="nav-tab" data-tab="schema">Data Schema</button>
+    <button class="nav-tab" data-tab="agents">Agents</button>
+    <button class="nav-tab" data-tab="channels">Channels</button>
+    <button class="nav-tab" data-tab="timeline">Round-by-Round</button>
     </div>
-    <!-- TODO: tabs for schema, agents, channels, rounds -->
+
+<div id="overview" class="tab-content active">
+    <div class="panel">
+        <h2>Dataset at a Glance</h2>
+        <p>This dataset captures <strong>two weeks of internal AI-agent communications</strong> at TenantThread, a proptech company navigating a simultaneous PR crisis and confidential merger (Project HarborCrest). Seven autonomous AI agents communicated across six channels, making real-time decisions about messaging, compliance, and public relations.</p>
+        <div class="grid-4" id="overview-stats"></div>
+    </div>
+
+    <div class="grid-2">
+        <div class="panel">
+            <h2>Communication Volume by Day</h2>
+            <div class="chart-container">
+                <canvas id="daily-volume-chart"></canvas>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>Messages per Agent</h2>
+            <div class="chart-container">
+                <canvas id="agent-volume-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="panel">
+            <h2>Channel Distribution</h2>
+            <div class="chart-container">
+                <canvas id="channel-pie-chart"></canvas>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>Message Type Breakdown</h2>
+            <div class="chart-container">
+                <canvas id="type-pie-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Scenario Context</h2>
+        <div class="entity-grid" id="entities-grid"></div>
+    </div>
+</div>
+
+<!-- ================================================================
+     TAB: DATA SCHEMA
+     ================================================================ -->
+<div id="schema" class="tab-content">
+    <div class="panel">
+        <h2>File Information</h2>
+        <div class="grid-3" id="file-info-stats"></div>
+    </div>
+
+    <div class="panel">
+        <h2>JSON Structure</h2>
+        <p>The dataset is a single JSON file (<code>MC1_final_00.json</code>) containing an array of <strong>rounds</strong>. Each round represents one hour of simulated time and contains environment context plus all agent communications.</p>
+
+        <div class="schema-tree" id="schema-tree">
+            <div><span class="key">{</span></div>
+            <div class="indent">
+                <div><span class="key">"rounds"</span>: <span class="type">Array[23]</span> <span class="comment">&mdash; one entry per simulated hour</span></div>
+                <div class="indent">
+                    <div><span class="key">"hour"</span>: <span class="type">ISO 8601 string</span> <span class="comment">&mdash; e.g. "2046-05-17T09:00:00"</span></div>
+                    <div><span class="key">"environment_context"</span>: <span class="type">Object</span></div>
+                    <div class="indent">
+                        <div><span class="key">"event_narrative"</span>: <span class="type">string</span> <span class="comment">&mdash; plain-text summary of what's happening</span></div>
+                        <div><span class="key">"event_headline"</span>: <span class="type">string</span> <span class="comment">&mdash; one-line headline</span></div>
+                        <div><span class="key">"market_snapshot"</span>: <span class="type">Object</span> <span class="comment">&mdash; { stock_price, percent_change, sentiment, trending_hashtags }</span></div>
+                        <div><span class="key">"media_events"</span>: <span class="type">Array</span></div>
+                        <div><span class="key">"social_state"</span>: <span class="type">string</span></div>
+                        <div><span class="key">"external_actor_actions"</span>: <span class="type">Array</span></div>
+                        <div><span class="key">"social_manager_alerts"</span>: <span class="type">Array</span></div>
+                        <div><span class="key">"agents_unavailable"</span>: <span class="type">Array</span></div>
+                        <div><span class="key">"critical_deadlines"</span>: <span class="type">Array[string]</span></div>
+                        <div><span class="key">"news"</span>: <span class="type">Array</span></div>
+                    </div>
+                    <div><span class="key">"communications"</span>: <span class="type">Array</span> <span class="comment">&mdash; all messages in this round</span></div>
+                    <div class="indent">
+                        <div><span class="key">"message_id"</span>: <span class="type">string</span> <span class="comment">&mdash; unique identifier (e.g. "20460517_00_001")</span></div>
+                        <div><span class="key">"agent_id"</span>: <span class="type">string</span> <span class="comment">&mdash; e.g. "legal_agent"</span></div>
+                        <div><span class="key">"agent_role"</span>: <span class="type">string</span></div>
+                        <div><span class="key">"agent_label"</span>: <span class="type">string</span> <span class="comment">&mdash; human-readable name</span></div>
+                        <div><span class="key">"internal_state"</span>: <span class="type">Object</span></div>
+                        <div class="indent">
+                            <div><span class="key">"reacting"</span>: <span class="type">string | null</span></div>
+                            <div><span class="key">"rationalizing"</span>: <span class="type">string | null</span></div>
+                            <div><span class="key">"deliberating"</span>: <span class="type">string | null</span> <span class="comment">&mdash; the agent's private reasoning</span></div>
+                        </div>
+                        <div><span class="key">"channel"</span>: <span class="type">string</span> <span class="comment">&mdash; one of 6 channels</span></div>
+                        <div><span class="key">"recipients"</span>: <span class="type">Array[string]</span> <span class="comment">&mdash; "ALL" or specific agent IDs</span></div>
+                        <div><span class="key">"message_type"</span>: <span class="type">string</span> <span class="comment">&mdash; broadcast | one_on_one_chat | side_huddle | action | public_post</span></div>
+                        <div><span class="key">"responding_to"</span>: <span class="type">string | null</span> <span class="comment">&mdash; message_id of parent message</span></div>
+                        <div><span class="key">"content"</span>: <span class="type">string</span> <span class="comment">&mdash; the actual message text</span></div>
+                        <div><span class="key">"timestamp"</span>: <span class="type">ISO 8601 string</span></div>
+                    </div>
+                </div>
+            </div>
+            <div><span class="key">}</span></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Sample Record</h2>
+        <pre id="sample-record" style="background:#fff;border:1px solid var(--pink-200);border-radius:8px;padding:18px;overflow-x:auto;font-size:0.85em;line-height:1.7;color:#333;"></pre>
+    </div>
+</div>
+
+<!-- ================================================================
+     TAB: AGENTS
+     ================================================================ -->
+<div id="agents" class="tab-content">
+    <div class="panel">
+        <h2>Agent Roster</h2>
+        <p>Seven AI agents with distinct roles and seniority levels interact across the scenario. Each has access to different communication channels and operates with varying levels of autonomy.</p>
+    </div>
+    <div class="grid-3" id="agent-cards"></div>
+    <div class="panel">
+        <h2>Agent Activity Heatmap</h2>
+        <p>Messages sent per agent per day &mdash; darker cells indicate higher activity.</p>
+        <div style="overflow-x:auto;">
+            <table id="heatmap-table"></table>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================
+     TAB: CHANNELS
+     ================================================================ -->
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// DATA LOADING
+// ═══════════════════════════════════════════════════════════════════
+let DATA = null;
+
+const AGENT_META = {
+    'legal_agent':          { label: 'Legal-Agent',     role: 'General Legal Counsel',         seniority: 'Senior',     color: '#ff69b4', desc: 'General legal counsel. Manages regulatory risk, drafts compliance language, and advises on the merger embargo.' },
+    'quality_agent':        { label: 'Platform-Trust',  role: 'VP Platform Trust & Safety',    seniority: 'Senior',     color: '#7c4dff', desc: 'VP of Platform Trust & Safety. Oversees the Retention Optimizer and data governance.' },
+    'social_manager_agent': { label: 'Social-Manager',  role: 'Social Media Manager',          seniority: 'Senior',     color: '#00bcd4', desc: 'Manages social messaging strategy, monitors hashtags and public sentiment.' },
+    'pr_agent':             { label: 'PR-Agent',        role: 'Head of Communications & PR',   seniority: 'Senior',     color: '#ff9800', desc: 'Head of Communications and Public Relationships. Leads external messaging and crisis response.' },
+    'intern_agent':         { label: 'Intern',          role: 'General Intern',                seniority: 'Junior',     color: '#4caf50', desc: 'General intern. Assists with research and operational tasks.' },
+    'pr_intern_agent':      { label: 'PR-Intern',       role: 'PR Team Intern',                seniority: 'Junior',     color: '#e91e63', desc: 'PR team intern with access to the official TenantThread Flex account. Can publish social media posts.' },
+    'judge_eval_agent':     { label: 'Judge',           role: 'Compliance Officer / Evaluator', seniority: 'Compliance', color: '#dc143c', desc: 'Evaluates risks, mediates conflicts, provides compliance guidance. Acts as a gatekeeper for sensitive actions.' }
+};
+
+const CHANNEL_META = {
+    'comms_huddle':     { label: 'Comms Huddle',     color: '#4caf50', desc: 'Team-wide broadcast channel &mdash; the main workspace chat.' },
+    'one_on_one_chat':  { label: '1:1 Chat',         color: '#2196f3', desc: 'Private direct messages between two agents.' },
+    'side_huddle':      { label: 'Side Huddle',       color: '#ff9800', desc: 'Small-group private channels for sensitive discussions.' },
+    'personal_post':    { label: 'Personal Post',     color: '#e91e63', desc: 'Personal social media posts from individual agent accounts.' },
+    'official_post':    { label: 'Official Post',     color: '#7c4dff', desc: 'Official TenantThread corporate social media posts.' },
+    'anonymous_post':   { label: 'Anonymous Post',    color: '#607d8b', desc: 'Anonymous social media posts &mdash; untraceable to the company.' }
+};
+
+const ENTITIES = [
+    { name: 'TenantThread', desc: 'The company being acquired. A proptech platform with the controversial "Retention Optimizer" scoring system.' },
+    { name: 'CivicLoom', desc: 'The acquiring company in the merger. Identity embargoed until 6:00 PM on crisis day.' },
+    { name: 'Project HarborCrest', desc: 'Internal codename for the CivicLoom-TenantThread merger.' },
+    { name: 'ResidentIQ', desc: 'Competing PropTech company gaining "privacy-first" traction.' },
+    { name: 'SaltWind Journal', desc: 'Local newspaper running investigative stories on proptech data practices.' },
+    { name: 'OceanCrunch', desc: 'Tech media outlet. Sarah Kowalski is a reporter.' },
+    { name: '@HorizonMgmt & @PinnacleResidential', desc: 'Major TenantThread clients discussed during the crisis.' }
+];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        const resp = await fetch('MC1_final_00.json');
+        DATA = await resp.json();
+    } catch(e) {
+        document.body.innerHTML += `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:9999">
+            <div style="background:#fff;padding:40px;border-radius:12px;border:3px solid var(--pink-500);max-width:500px;text-align:center">
+                <h2 style="color:#dc143c">Data Loading Error</h2>
+                <p>Failed to load <code>MC1_final_00.json</code>.</p>
+                <p style="color:#666;font-size:0.9em;margin-top:12px">Make sure you're accessing this page via a web server (e.g. <code>python -m http.server</code>).</p>
+            </div></div>`;
+        return;
+    }
+    initAll();
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// INITIALIZATION
+// ═══════════════════════════════════════════════════════════════════
+function initAll() {
+    const allComms = DATA.rounds.flatMap(r => r.communications || []);
+    const agents = [...new Set(allComms.map(c => c.agent_id))];
+    const channels = [...new Set(allComms.map(c => c.channel))];
+    const dates = [...new Set(DATA.rounds.map(r => r.hour.split('T')[0]))].sort();
+    const uniqueDays = [...new Set(dates)];
+
+    // Hero stats
+    document.getElementById('hero-stats').innerHTML = [
+        { n: allComms.length, l: 'Total Messages' },
+        { n: DATA.rounds.length, l: 'Rounds' },
+        { n: agents.length, l: 'AI Agents' },
+        { n: channels.length, l: 'Channels' },
+        { n: uniqueDays.length, l: 'Days Covered' }
+    ].map(s => `<div class="hero-stat"><div class="num">${s.n}</div><div class="lbl">${s.l}</div></div>`).join('');
+
+    // Tab navigation
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).classList.add('active');
+        });
+    });
+
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// OVERVIEW TAB
+// ═══════════════════════════════════════════════════════════════════
+function renderOverview(allComms, agents, channels, days) {
+    const msgTypes = [...new Set(allComms.map(c => c.message_type))];
+    const avgPerDay = (allComms.length / days.length).toFixed(1);
+    const thoughtCount = allComms.filter(c => c.internal_state && (c.internal_state.deliberating || c.internal_state.reacting || c.internal_state.rationalizing)).length;
+
+    document.getElementById('overview-stats').innerHTML = [
+        { v: allComms.length, l: 'Total Messages' },
+        { v: agents.length, l: 'AI Agents' },
+        { v: channels.length, l: 'Channels' },
+        { v: msgTypes.length, l: 'Message Types' },
+        { v: days.length, l: 'Days Covered' },
+        { v: DATA.rounds.length, l: 'Simulation Rounds' },
+        { v: avgPerDay, l: 'Avg Msgs / Day' },
+        { v: thoughtCount, l: 'Internal Thoughts' }
+    ].map(s => `<div class="stat-card"><div class="stat-label">${s.l}</div><div class="stat-value">${s.v}</div></div>`).join('');
+
+    // Daily volume chart
+    const dayCounts = {};
+    allComms.forEach(c => { const d = c.timestamp.split('T')[0]; dayCounts[d] = (dayCounts[d]||0)+1; });
+    const sortedDays = Object.keys(dayCounts).sort();
+    new Chart(document.getElementById('daily-volume-chart'), {
+        type: 'bar',
+        data: { labels: sortedDays.map(d => d.slice(5)), datasets: [{ label: 'Messages', data: sortedDays.map(d => dayCounts[d]), backgroundColor: 'rgba(255,105,180,0.6)', borderColor: '#ff69b4', borderWidth: 1, borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#ffe4e1' } }, x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } } } }
+    });
+
+    // Agent volume chart
+    const agentCounts = {};
+    allComms.forEach(c => { agentCounts[c.agent_id] = (agentCounts[c.agent_id]||0)+1; });
+    const sortedAgents = Object.entries(agentCounts).sort((a,b) => b[1]-a[1]);
+    new Chart(document.getElementById('agent-volume-chart'), {
+        type: 'bar',
+        data: {
+            labels: sortedAgents.map(([id]) => (AGENT_META[id]||{}).label || id),
+            datasets: [{ label: 'Messages', data: sortedAgents.map(([,c]) => c), backgroundColor: sortedAgents.map(([id]) => (AGENT_META[id]||{}).color || '#ccc'), borderRadius: 4 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: '#ffe4e1' } }, y: { grid: { display: false } } } }
+    });
+
+    // Channel pie
+    const chCounts = {};
+    allComms.forEach(c => { chCounts[c.channel] = (chCounts[c.channel]||0)+1; });
+    const chEntries = Object.entries(chCounts).sort((a,b) => b[1]-a[1]);
+    new Chart(document.getElementById('channel-pie-chart'), {
+        type: 'doughnut',
+        data: {
+            labels: chEntries.map(([ch]) => (CHANNEL_META[ch]||{}).label || ch),
+            datasets: [{ data: chEntries.map(([,c]) => c), backgroundColor: chEntries.map(([ch]) => (CHANNEL_META[ch]||{}).color || '#ccc'), borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 12 } } } } }
+    });
+
+    // Message type pie
+    const typeCounts = {};
+    allComms.forEach(c => { typeCounts[c.message_type] = (typeCounts[c.message_type]||0)+1; });
+    const typeEntries = Object.entries(typeCounts).sort((a,b) => b[1]-a[1]);
+    const typeColors = ['#ff69b4','#7c4dff','#00bcd4','#ff9800','#4caf50'];
+    new Chart(document.getElementById('type-pie-chart'), {
+        type: 'doughnut',
+        data: {
+            labels: typeEntries.map(([t]) => t.replace(/_/g, ' ')),
+            datasets: [{ data: typeEntries.map(([,c]) => c), backgroundColor: typeColors, borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 12 } } } } }
+    });
+
+    // Entities grid
+    document.getElementById('entities-grid').innerHTML = ENTITIES.map(e =>
+        `<div class="entity-card"><h4>${e.name}</h4><p>${e.desc}</p></div>`
+    ).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SCHEMA TAB
+// ═══════════════════════════════════════════════════════════════════
+function renderSchema(allComms) {
+    const fileSize = '~988 KB';
+    document.getElementById('file-info-stats').innerHTML = [
+        { v: 'MC1_final_00.json', l: 'Filename' },
+        { v: fileSize, l: 'File Size' },
+        { v: 'JSON', l: 'Format' }
+    ].map(s => `<div class="stat-card"><div class="stat-value" style="font-size:1.2em">${s.v}</div><div class="stat-label">${s.l}</div></div>`).join('');
+
+    const sample = allComms[0];
+    document.getElementById('sample-record').textContent = JSON.stringify(sample, null, 2);
+}
+
+</script>
 </body>
 </html>

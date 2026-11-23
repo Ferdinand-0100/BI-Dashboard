@@ -155,3 +155,20 @@ function processAllData() {
     console.log('Processed data:', processedData);
 }
 
+// Map short recipient aliases to full agent IDs
+const recipientAliasMap = {
+    'legal': 'legal_agent',
+    'quality': 'quality_agent',
+    'platform_trust': 'quality_agent',
+    'social_manager': 'social_media_agent',
+    'social': 'social_media_agent',
+    'pr': 'pr_agent',
+    'intern': 'intern_agent',
+    'pr_intern': 'pr_intern_agent',
+    'judge': 'judge_agent'
+};
+
+function resolveRecipient(recipient) {
+    return recipientAliasMap[recipient] || recipient;
+}
+

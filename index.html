@@ -418,6 +418,7 @@
     <div class="nav-tabs">
         <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
         <button class="nav-tab" onclick="showTab('timeline')">Timeline</button>
+        <button class="nav-tab" onclick="showTab('network')">Agent Network</button>
     </div>
 
     <div id="overview" class="tab-content active">
@@ -480,6 +481,18 @@
             </div>
 
             <div id="timeline-container" class="loading">Loading timeline data...</div>
+        </div>
+    </div>
+
+    <div id="network" class="tab-content">
+        <div class="panel">
+            <h2>Agent Communication Network</h2>
+            <p style="margin-bottom: 20px;">Visualizing interaction patterns and decision flows between agents.</p>
+            <div id="network-container"></div>
+            <div id="network-legend" style="margin-top: 20px;">
+                <strong>Node Size:</strong> Communication frequency &nbsp; | &nbsp;
+                <strong>Edge Color:</strong> Blue = Normal, Red = Critical to breach
+            </div>
         </div>
     </div>
 

@@ -246,3 +246,58 @@ function renderOverview() {
     renderVolumeChart();
 }
 
+// Render communication volume chart
+function renderVolumeChart() {
+    const ctx = document.getElementById('volume-chart');
+    if (!ctx) return;
+
+    // Group by date
+    const dateCounts = {};
+    processedData.events.forEach(event => {
+        const dateKey = event.timestamp.toISOString().split('T')[0];
+        dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+    });
+
+    const dates = Object.keys(dateCounts).sort();
+    const counts = dates.map(d => dateCounts[d]);
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Messages per Day',
+                data: counts,
+                borderColor: '#ff69b4',
+                backgroundColor: 'rgba(255, 105, 180, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                title: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#ffe4e1' },
+                    ticks: { color: '#666666' }
+                },
+                x: {
+                    grid: { color: '#ffe4e1' },
+                    ticks: { 
+                        color: '#666666',
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+

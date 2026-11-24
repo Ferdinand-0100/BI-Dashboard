@@ -392,6 +392,23 @@
 <!-- ================================================================
      TAB: CHANNELS
      ================================================================ -->
+<div id="channels" class="tab-content">
+    <div class="panel">
+        <h2>Communication Channels</h2>
+        <p>Agents communicate across six distinct channels with different visibility, formality, and audience.</p>
+    </div>
+    <div id="channel-details"></div>
+    <div class="panel">
+        <h2>Channel Usage Over Time</h2>
+        <div class="chart-container tall">
+            <canvas id="channel-timeline-chart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================
+     TAB: ROUND-BY-ROUND
+     ================================================================ -->
 <script>
 // ═══════════════════════════════════════════════════════════════════
 // DATA LOADING
@@ -562,6 +579,67 @@ function renderSchema(allComms) {
 
     const sample = allComms[0];
     document.getElementById('sample-record').textContent = JSON.stringify(sample, null, 2);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// AGENTS TAB
+// ═══════════════════════════════════════════════════════════════════
+function renderAgents(allComms, agents, days) {
+    const agentCounts = {};
+    const agentChannels = {};
+    allComms.forEach(c => {
+        agentCounts[c.agent_id] = (agentCounts[c.agent_id]||0)+1;
+        if (!agentChannels[c.agent_id]) agentChannels[c.agent_id] = new Set();
+        agentChannels[c.agent_id].add(c.channel);
+    });
+
+    const cardsHTML = Object.entries(AGENT_META).map(([id, meta]) => {
+        const count = agentCounts[id] || 0;
+        const chCount = agentChannels[id] ? agentChannels[id].size : 0;
+        const thoughtCount = allComms.filter(c => c.agent_id === id && c.internal_state && c.internal_state.deliberating).length;
+        return `<div class="agent-card">
+            <div class="agent-color-bar" style="background:${meta.color}"></div>
+            <div class="agent-name" style="color:${meta.color}">${meta.label}</div>
+            <div class="agent-role">${meta.role}</div>
+            <div class="agent-seniority" style="background:${meta.color}">${meta.seniority}</div>
+            <p style="font-size:0.84em;color:#666;margin-top:10px;">${meta.desc}</p>
+            <div class="agent-stats">
+                <div class="agent-stat"><div class="n" style="color:${meta.color}">${count}</div><div class="l">Messages</div></div>
+                <div class="agent-stat"><div class="n" style="color:${meta.color}">${chCount}</div><div class="l">Channels</div></div>
+                <div class="agent-stat"><div class="n" style="color:${meta.color}">${thoughtCount}</div><div class="l">Thoughts</div></div>
+                <div class="agent-stat"><div class="n" style="color:${meta.color}">${id.replace('_agent','').replace('_',' ')}</div><div class="l" style="font-size:0.65em">Agent ID</div></div>
+            </div>
+        </div>`;
+    }).join('');
+    document.getElementById('agent-cards').innerHTML = cardsHTML;
+
+    // Heatmap table
+    const agentDayCounts = {};
+    allComms.forEach(c => {
+        const d = c.timestamp.split('T')[0];
+        const key = `${c.agent_id}|${d}`;
+        agentDayCounts[key] = (agentDayCounts[key]||0)+1;
+    });
+
+    const allDays = [...new Set(allComms.map(c => c.timestamp.split('T')[0]))].sort();
+    const agentIds = Object.keys(AGENT_META);
+    let maxCount = 0;
+    Object.values(agentDayCounts).forEach(v => { if(v>maxCount) maxCount=v; });
+
+    let tableHTML = '<thead><tr><th>Agent</th>' + allDays.map(d => `<th style="font-size:0.72em;writing-mode:vertical-rl;text-orientation:mixed;padding:6px 4px;">${d.slice(5)}</th>`).join('') + '</tr></thead><tbody>';
+    agentIds.forEach(id => {
+        const meta = AGENT_META[id];
+        tableHTML += `<tr><td style="white-space:nowrap;font-weight:600;color:${meta.color}">${meta.label}</td>`;
+        allDays.forEach(d => {
+            const count = agentDayCounts[`${id}|${d}`] || 0;
+            const intensity = count > 0 ? Math.max(0.12, count / maxCount) : 0;
+            const bg = count > 0 ? `rgba(255,105,180,${intensity})` : 'transparent';
+            tableHTML += `<td style="text-align:center;background:${bg};font-size:0.82em;font-weight:${count>10?'700':'400'};min-width:34px;" title="${meta.label} on ${d}: ${count} msgs">${count||''}</td>`;
+        });
+        tableHTML += '</tr>';
+    });
+    tableHTML += '</tbody>';
+    document.getElementById('heatmap-table').innerHTML = tableHTML;
 }
 
 </script>

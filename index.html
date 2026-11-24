@@ -4,17 +4,136 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TenantThread Embargo Breach Investigation</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #ffffff; color: #333; }
-        .header { background: linear-gradient(135deg, #ffb3d9 0%, #ff85c0 100%); padding: 30px; }
-        .header h1 { color: #fff; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #ffffff;
+            color: #333333;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ffb3d9 0%, #ff85c0 100%);
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(255,182,193,0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            color: #ffffff;
+        }
+
+        .header .subtitle {
+            font-size: 1.2em;
+            color: #ffffff;
+            margin-bottom: 20px;
+        }
+
+        .key-finding {
+            background: rgba(255, 182, 193, 0.2);
+            border-left: 4px solid #ff69b4;
+            padding: 15px 20px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+
+        .key-finding.warning {
+            background: rgba(255, 182, 193, 0.3);
+            border-left-color: #ffb3d9;
+        }
+
+        .key-finding.success {
+            background: rgba(255, 182, 193, 0.15);
+            border-left-color: #ff85c0;
+        }
+
     </style>
 </head>
-<body>
+
     <div class="header">
         <h1>TenantThread Embargo Breach Investigation</h1>
         <div class="subtitle">Project HarborCrest Merger - June 5, 2046</div>
+        <div class="key-finding">
+            <strong>Investigation Status:</strong> Analyzing AI agent communications from May 17 - June 5, 2046 to determine if the embargo breach was deliberate or systemic failure.
+        </div>
     </div>
-    <!-- TODO: nav tabs + panels -->
+
+    <div class="nav-tabs">
+        <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
+        <button class="nav-tab" onclick="showTab('timeline')">Timeline</button>
+        <button class="nav-tab" onclick="showTab('network')">Agent Network</button>
+        <button class="nav-tab" onclick="showTab('behavior')">Behavior Analysis</button>
+        <button class="nav-tab" onclick="showTab('warnings')">Warning Signals</button>
+        <button class="nav-tab" onclick="showTab('conclusion')">Conclusion</button>
+        <a href="dataset.html" class="nav-tab" style="text-decoration:none;color:#666;">📊 Dataset Explorer</a>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
+    </div>
+
+    <div id="overview" class="tab-content active">
+        <div class="panel">
+            <h2>Executive Summary</h2>
+            <div id="summary-stats" class="grid-3">
+                <div class="stat-card">
+                    <div class="stat-label">Total Events</div>
+                    <div class="stat-value" id="total-events">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Agents Monitored</div>
+                    <div class="stat-value">7</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Days Until Breach</div>
+                    <div class="stat-value">19</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="panel">
+                <h2>Agent Roles</h2>
+                <table id="agent-table">
+                    <thead>
+                        <tr>
+                            <th>Agent</th>
+                            <th>Role</th>
+                            <th>Seniority</th>
+                            <th>Messages</th>
+                        </tr>
+                    </thead>
+                    <tbody id="agent-tbody"></tbody>
+                </table>
+            </div>
+
+            <div class="panel">
+                <h2>Key Milestones</h2>
+                <div id="key-milestones"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Communication Volume Over Time</h2>
+            <div class="chart-container">
+                <canvas id="volume-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script src="analysis.js"></script>
 </body>
 </html>
+

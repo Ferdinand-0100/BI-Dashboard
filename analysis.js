@@ -172,3 +172,39 @@ function resolveRecipient(recipient) {
     return recipientAliasMap[recipient] || recipient;
 }
 
+// Render all visualizations
+function renderAllVisualizations() {
+    const renders = [
+        ['Overview', renderOverview],
+        ['Timeline', renderTimeline],
+        ['Behavior Analysis', renderBehaviorAnalysis],
+        ['Warning Signals', renderWarningSignals],
+        ['Conclusion', renderConclusion]
+    ];
+    renders.forEach(([name, fn]) => {
+        try {
+            fn();
+        } catch (e) {
+            console.error(`Error rendering ${name}:`, e);
+        }
+    });
+}
+
+// Tab switching
+function showTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    document.getElementById(tabName).classList.add('active');
+    event.target.classList.add('active');
+
+    // Render network lazily once the container is visible and has dimensions
+    if (tabName === 'network') {
+        renderNetwork();
+    }
+}
+

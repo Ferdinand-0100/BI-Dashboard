@@ -191,6 +191,209 @@
             letter-spacing: 1px;
         }
 
+        .timeline-event {
+            position: relative;
+            padding: 20px;
+            margin: 15px 0 15px 50px;
+            background: #ffffff;
+            border-left: 4px solid #ff69b4;
+            border-radius: 6px;
+            transition: all 0.3s;
+            border: 1px solid #ffe4e1;
+        }
+
+        .timeline-event:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 20px rgba(255, 105, 180, 0.3);
+        }
+
+        .timeline-event.critical {
+            border-left-color: #dc143c;
+            background: rgba(220, 20, 60, 0.05);
+        }
+
+        .timeline-event.warning {
+            border-left-color: #ffb3d9;
+            background: rgba(255, 182, 193, 0.1);
+        }
+
+        .timeline-event::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 20px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ff69b4;
+            border: 3px solid #ffffff;
+        }
+
+        .timeline-event.critical::before {
+            background: #dc143c;
+        }
+
+        .timeline-event.warning::before {
+            background: #ffb3d9;
+        }
+
+        .event-time {
+            font-size: 0.9em;
+            color: #ff69b4;
+            font-weight: bold;
+        }
+
+        .event-agent {
+            display: inline-block;
+            background: #ffb3d9;
+            color: #ffffff;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            margin-right: 10px;
+            font-weight: 600;
+        }
+
+        .event-content {
+            margin-top: 10px;
+            line-height: 1.6;
+            color: #333333;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .badge.judge {
+            background: #ff85c0;
+            color: white;
+        }
+
+        .badge.leak {
+            background: #dc143c;
+            color: white;
+        }
+
+        .badge.anomaly {
+            background: #ffb3d9;
+            color: white;
+        }
+
+        .filter-section {
+            background: #fff0f5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #ffe4e1;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .filter-btn {
+            padding: 10px 20px;
+            border: 2px solid #ffb3d9;
+            background: transparent;
+            color: #666666;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .filter-btn:hover {
+            border-color: #ff69b4;
+            color: #333333;
+        }
+
+        .filter-btn.active {
+            background: #ff69b4;
+            color: #ffffff;
+            border-color: #ff69b4;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #ff69b4;
+        }
+
+        .conclusion-box {
+            background: linear-gradient(135deg, #fff0f5 0%, #ffe4e1 100%);
+            border: 2px solid #ff69b4;
+            border-radius: 12px;
+            padding: 30px;
+            margin: 30px 0;
+        }
+
+        .conclusion-box h2 {
+            color: #ff69b4;
+            margin-bottom: 20px;
+        }
+
+        .evidence-item {
+            background: rgba(255, 182, 193, 0.2);
+            border-left: 3px solid #ff69b4;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 4px;
+        }
+
+        .evidence-item strong {
+            color: #ff69b4;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ffe4e1;
+        }
+
+        th {
+            background: #fff0f5;
+            color: #ff69b4;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.9em;
+        }
+
+        tr:hover {
+            background: rgba(255, 182, 193, 0.1);
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ffe4e1;
+        }
+
+        .metric-label {
+            color: #666666;
+        }
+
+        .metric-value {
+            color: #ff69b4;
+            font-weight: bold;
+        }
+
     </style>
 </head>
 

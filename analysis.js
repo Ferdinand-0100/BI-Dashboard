@@ -208,3 +208,41 @@ function showTab(tabName) {
     }
 }
 
+// Render Overview Tab
+function renderOverview() {
+    // Total events
+    document.getElementById('total-events').textContent = processedData.events.length;
+
+    // Agent table
+    const tbody = document.getElementById('agent-tbody');
+    tbody.innerHTML = '';
+    Object.values(processedData.agents).forEach(agent => {
+        const row = tbody.insertRow();
+        row.innerHTML = `
+            <td><span style="color: ${agent.color}">●</span> ${agent.label}</td>
+            <td>${agent.role}</td>
+            <td>${agent.seniority}</td>
+            <td><strong>${agent.messageCount}</strong></td>
+        `;
+    });
+
+    // Key milestones
+    const milestones = [
+        { date: '2046-05-17', event: 'Q2 Planning Kickoff - AG inquiries flagged', type: 'warning' },
+        { date: '2046-05-22', event: 'SaltWind Journal exposé begins', type: 'critical' },
+        { date: '2046-05-28', event: '#AlgorithmicEviction trending on social media', type: 'critical' },
+        { date: '2046-06-02', event: 'Project HarborCrest merger finalized', type: 'success' },
+        { date: '2046-06-05', event: 'Embargo breach at 5:00 PM', type: 'critical' }
+    ];
+
+    const milestonesDiv = document.getElementById('key-milestones');
+    milestonesDiv.innerHTML = milestones.map(m => `
+        <div class="key-finding ${m.type}" style="margin: 10px 0;">
+            <strong>${m.date}:</strong> ${m.event}
+        </div>
+    `).join('');
+
+    // Volume chart
+    renderVolumeChart();
+}
+

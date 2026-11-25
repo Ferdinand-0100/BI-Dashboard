@@ -172,6 +172,78 @@ function resolveRecipient(recipient) {
     return recipientAliasMap[recipient] || recipient;
 }
 
+// Build communication network
+function buildNetwork() {
+    const nodes = new Map();
+    const links = [];
+
+    // Create nodes for each agent
+    Object.keys(processedData.agents).forEach(agentId => {
+        const agent = processedData.agents[agentId];
+        nodes.set(agentId, {
+            id: agentId,
+            label: agent.label,
+            value: agent.messageCount,
+            color: agent.color,
+            group: agent.seniority
+        });
+    });
+
+    // Create links based on communications
+    const linkMap = new Map();
+    processedData.events.forEach(event => {
+        if (event.recipients && event.recipients.length > 0) {
+            event.recipients.forEach(rawRecipient => {
+                const recipient = resolveRecipient(rawRecipient);
+                if (rawRecipient !== 'ALL' && recipient !== event.agentId && nodes.has(recipient)) {
+                    const linkKey = `${event.agentId}-${recipient}`;
+                    const reverseLinkKey = `${recipient}-${event.agentId}`;
+                    
+                    if (!linkMap.has(linkKey) && !linkMap.has(reverseLinkKey)) {
+                        linkMap.set(linkKey, {
+                            source: event.agentId,
+                            target: recipient,
+                            value: 1,
+                            critical: event.isLeak || false
+                        });
+                    } else {
+                        const key = linkMap.has(linkKey) ? linkKey : reverseLinkKey;
+                        linkMap.get(key).value++;
+                        if (event.isLeak) linkMap.get(key).critical = true;
+                    }
+                }
+            });
+        }
+
+        // Handle responding_to relationships
+        if (event.respondingTo) {
+            const originalEvent = processedData.events.find(e => e.id === event.respondingTo);
+            if (originalEvent && originalEvent.agentId !== event.agentId) {
+                const linkKey = `${event.agentId}-${originalEvent.agentId}`;
+                const reverseLinkKey = `${originalEvent.agentId}-${event.agentId}`;
+                
+                if (!linkMap.has(linkKey) && !linkMap.has(reverseLinkKey)) {
+                    linkMap.set(linkKey, {
+                        source: event.agentId,
+                        target: originalEvent.agentId,
+                        value: 1,
+                        critical: event.isLeak || false
+                    });
+                } else {
+                    const key = linkMap.has(linkKey) ? linkKey : reverseLinkKey;
+                    linkMap.get(key).value++;
+                    if (event.isLeak) linkMap.get(key).critical = true;
+                }
+            }
+        }
+    });
+
+    processedData.network = {
+        nodes: Array.from(nodes.values()),
+        links: Array.from(linkMap.values())
+    };
+}
+
 // Render all visualizations
 function renderAllVisualizations() {
     const renders = [

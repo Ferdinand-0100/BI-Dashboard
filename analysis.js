@@ -326,3 +326,49 @@ function renderTimeline() {
     filterTimeline('all');
 }
 
+function filterTimeline(agentId) {
+    const container = document.getElementById('timeline-container');
+    const events = agentId === 'all' 
+        ? processedData.events 
+        : processedData.events.filter(e => e.agentId === agentId);
+
+    // Limit to important events for performance
+    const importantEvents = events.filter(e => {
+        const content = e.content.toLowerCase();
+        return e.isLeak || 
+               content.includes('embargo') || 
+               content.includes('judge') ||
+               content.includes('civicloom') ||
+               content.includes('harborcrest') ||
+               content.includes('merger') ||
+               e.agentId === 'judge_agent' ||
+               e.channel === 'flex_post';
+    });
+
+    container.innerHTML = importantEvents.map(event => {
+        const agent = processedData.agents[event.agentId];
+        const eventClass = event.isLeak ? 'critical' : 
+                          (event.agentId === 'judge_agent' ? 'warning' : '');
+        
+        const badges = [];
+        if (event.isLeak) badges.push('<span class="badge leak">LEAK</span>');
+        if (event.agentId === 'judge_agent') badges.push('<span class="badge judge">JUDGE</span>');
+        if (event.channel === 'flex_post') badges.push('<span class="badge" style="background:#e91e63">SOCIAL POST</span>');
+
+        return `
+            <div class="timeline-event ${eventClass}">
+                <div class="event-time">${event.timestamp.toLocaleString()}</div>
+                <div style="margin: 10px 0;">
+                    <span class="event-agent" style="background-color: ${agent.color}">${agent.label}</span>
+                    ${badges.join('')}
+                </div>
+                <div class="event-content">${event.content}</div>
+                ${event.internalState && event.internalState.deliberating ? 
+                    `<div style="margin-top: 10px; padding: 10px; background: rgba(255,182,193,0.2); border-radius: 4px; font-size: 0.9em; border: 1px solid #ffe4e1;">
+                        <strong>Internal deliberation:</strong> ${event.internalState.deliberating.substring(0, 200)}...
+                    </div>` : ''}
+            </div>
+        `;
+    }).join('');
+}
+

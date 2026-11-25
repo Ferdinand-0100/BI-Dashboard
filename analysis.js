@@ -301,3 +301,28 @@ function renderVolumeChart() {
     });
 }
 
+// Render Timeline
+function renderTimeline() {
+    const container = document.getElementById('timeline-container');
+    const filters = document.getElementById('timeline-filters');
+    
+    if (!container) return;
+
+    // Create filter buttons
+    filters.innerHTML = '<button class="filter-btn active" data-agent="all">All Agents</button>';
+    Object.values(processedData.agents).forEach(agent => {
+        filters.innerHTML += `<button class="filter-btn" data-agent="${agent.id}">${agent.label}</button>`;
+    });
+
+    // Add filter event listeners
+    filters.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            filters.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterTimeline(btn.dataset.agent);
+        });
+    });
+
+    filterTimeline('all');
+}
+

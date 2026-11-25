@@ -419,6 +419,7 @@
         <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
         <button class="nav-tab" onclick="showTab('timeline')">Timeline</button>
         <button class="nav-tab" onclick="showTab('network')">Agent Network</button>
+        <button class="nav-tab" onclick="showTab('behavior')">Behavior Analysis</button>
     </div>
 
     <div id="overview" class="tab-content active">
@@ -492,6 +493,34 @@
             <div id="network-legend" style="margin-top: 20px;">
                 <strong>Node Size:</strong> Communication frequency &nbsp; | &nbsp;
                 <strong>Edge Color:</strong> Blue = Normal, Red = Critical to breach
+            </div>
+        </div>
+    </div>
+
+    <div id="behavior" class="tab-content">
+        <div class="panel">
+            <h2>Behavioral Analysis</h2>
+            <p style="margin-bottom: 20px;">Comparing normal agent behavior patterns against anomalous activities leading to the breach.</p>
+        </div>
+
+        <div class="grid-2">
+            <div class="panel">
+                <h2>Normal Behavior Baseline</h2>
+                <div class="chart-container">
+                    <canvas id="normal-behavior-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Anomalous Behavior Detected</h2>
+                <div id="anomalies-list"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Judge Compliance Interactions</h2>
+            <div class="chart-container">
+                <canvas id="judge-interactions-chart"></canvas>
             </div>
         </div>
     </div>

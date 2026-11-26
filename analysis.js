@@ -444,28 +444,51 @@ function filterTimeline(agentId) {
     }).join('');
 }
 
-// Render Network (WIP)
+// Render Network
 function renderNetwork() {
     const container = document.getElementById('network-container');
     if (!container) return;
     const width = container.clientWidth || 900;
     const height = container.clientHeight || 700;
+
     d3.select(container).selectAll('*').remove();
     const svg = d3.select(container).append('svg')
         .attr('width', width).attr('height', height);
+    const g = svg.append('g');
+
     const nodes = processedData.network.nodes.map(n => Object.assign({}, n));
     const links = processedData.network.links.map(l => Object.assign({}, l));
+
     const simulation = d3.forceSimulation(nodes)
-        .force('link', d3.forceLink(links).id(d => d.id).distance(150))
-        .force('charge', d3.forceManyBody().strength(-400))
-        .force('center', d3.forceCenter(width / 2, height / 2));
-    const link = svg.append('g').selectAll('line').data(links).join('line')
-        .attr('stroke', '#ff69b4').attr('stroke-opacity', 0.4);
-    const node = svg.append('g').selectAll('circle').data(nodes).join('circle')
-        .attr('r', 10).attr('fill', d => d.color);
+        .force('link', d3.forceLink(links).id(d => d.id).distance(180))
+        .force('charge', d3.forceManyBody().strength(-500))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(30));
+
+    const link = g.append('g').selectAll('line').data(links).join('line')
+        .attr('stroke', d => d.critical ? '#dc143c' : '#ff69b4')
+        .attr('stroke-opacity', 0.45)
+        .attr('stroke-width', d => Math.sqrt(d.value) * 1.5);
+
+    const node = g.append('g').selectAll('g').data(nodes).join('g');
+    node.append('circle')
+        .attr('r', d => Math.sqrt(d.value) * 2 + 12)
+        .attr('fill', d => d.color)
+        .attr('stroke', '#fff').attr('stroke-width', 2);
+    node.append('text')
+        .text(d => d.label)
+        .attr('x', 0).attr('y', d => Math.sqrt(d.value) * 2 + 28)
+        .attr('text-anchor', 'middle')
+        .attr('font-size', '11px');
+
     simulation.on('tick', () => {
         link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
             .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
-        node.attr('cx', d => d.x).attr('cy', d => d.y);
+        node.attr('transform', d => `translate(${d.x},${d.y})`);
     });
+
+    node.call(d3.drag()
+        .on('start', (ev, d) => { if (!ev.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+        .on('drag', (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+        .on('end', (ev, d) => { if (!ev.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }));
 }

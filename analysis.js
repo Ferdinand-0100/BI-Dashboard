@@ -444,6 +444,80 @@ function filterTimeline(agentId) {
     }).join('');
 }
 
+    function focusNode(d) {
+        const connected = new Set([d.id]);
+        processedData.network.links.forEach(l => {
+            const s = typeof l.source === 'object' ? l.source.id : l.source;
+            const t = typeof l.target === 'object' ? l.target.id : l.target;
+            if (s === d.id) connected.add(t);
+            if (t === d.id) connected.add(s);
+        });
+        node.select('.node-circle').transition().duration(250).attr('opacity', n => connected.has(n.id) ? 1 : 0.1);
+        node.select('.node-ring').transition().duration(250).attr('stroke-opacity', n => n.id === d.id ? 0.7 : 0);
+        node.selectAll('text').transition().duration(250).attr('opacity', n => connected.has(n.id) ? 1 : 0.1);
+        link.transition().duration(250).attr('stroke-opacity', l => {
+            const s = typeof l.source === 'object' ? l.source.id : l.source;
+            const t = typeof l.target === 'object' ? l.target.id : l.target;
+            return (s === d.id || t === d.id) ? 0.95 : 0.04;
+        });
+        linkLabel.transition().duration(250).attr('opacity', l => {
+            const s = typeof l.source === 'object' ? l.source.id : l.source;
+            const t = typeof l.target === 'object' ? l.target.id : l.target;
+            return (s === d.id || t === d.id) ? 1 : 0;
+        });
+    }
+
+    function clearFocus() {
+        node.select('.node-circle').transition().duration(250).attr('opacity', 1);
+        node.select('.node-ring').transition().duration(250).attr('stroke-opacity', 0);
+        node.selectAll('text').transition().duration(250).attr('opacity', 1);
+        link.transition().duration(250).attr('stroke-opacity', d => d.critical ? 0.85 : 0.55);
+        linkLabel.transition().duration(250).attr('opacity', 1);
+    }
+
+    // ── Sidebar ──────────────────────────────────────────────────────────────
+    function showSidebar(d) {
+        const a = processedData.agents[d.id];
+        const connLinks = processedData.network.links.filter(l => {
+            const s = typeof l.source === 'object' ? l.source.id : l.source;
+            const t = typeof l.target === 'object' ? l.target.id : l.target;
+            return s === d.id || t === d.id;
+        });
+        const totalEx = connLinks.reduce((sum, l) => sum + l.value, 0);
+        const kw = a.keywords;
+        const kwMax = Math.max(...Object.values(kw), 1);
+        const kwBars = Object.entries(kw).map(([k, v]) => `
+            <div style="margin:5px 0">
+                <div style="display:flex;justify-content:space-between;font-size:0.85em"><span>${k}</span><span>${v}</span></div>
+                <div style="background:#ffe4e1;border-radius:3px;height:6px">
+                    <div style="background:${d.color};width:${(v/kwMax*100).toFixed(0)}%;height:6px;border-radius:3px"></div>
+                </div>
+            </div>`).join('');
+        document.getElementById('sidebar-content').innerHTML = `
+            <div style="margin-bottom:12px">
+                <div style="font-size:1.1em;font-weight:bold;color:${d.color}">${d.label}</div>
+                <div style="color:#888;font-size:0.85em">${a.role}</div>
+                <div style="display:inline-block;background:${d.color};color:#fff;padding:2px 8px;border-radius:10px;font-size:0.75em;margin-top:4px">${a.seniority}</div>
+            </div>
+            <hr style="border-color:#ffb3d9;margin:10px 0">
+            <div style="margin-bottom:12px">
+                <div style="font-size:0.8em;color:#999;text-transform:uppercase;letter-spacing:1px">Activity</div>
+                <div style="margin-top:6px">
+                    <div style="display:flex;justify-content:space-between"><span>Total messages</span><strong>${a.messageCount}</strong></div>
+                    <div style="display:flex;justify-content:space-between;margin-top:4px"><span>Connections</span><strong>${connLinks.length}</strong></div>
+                    <div style="display:flex;justify-content:space-between;margin-top:4px"><span>Msgs exchanged</span><strong>${totalEx}</strong></div>
+                </div>
+            </div>
+            <hr style="border-color:#ffb3d9;margin:10px 0">
+            <div>
+                <div style="font-size:0.8em;color:#999;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Keyword Frequency</div>
+                ${kwBars}
+            </div>
+            <hr style="border-color:#ffb3d9;margin:10px 0">
+            <div style="font-size:0.8em;color:#999">Click background to close</div>`;
+        sidebar.style('display', 'block');
+    }
+
 // Render Network
 function renderNetwork() {
     const container = document.getElementById('network-container');

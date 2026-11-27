@@ -973,3 +973,59 @@ function renderNormalBehaviorChart() {
     });
 }
 
+function renderJudgeInteractionsChart() {
+    const ctx = document.getElementById('judge-interactions-chart');
+    if (!ctx) return;
+
+    // Group judge interactions by date
+    const dateCounts = {};
+    processedData.judgeInteractions.forEach(event => {
+        const dateKey = event.timestamp.toISOString().split('T')[0];
+        dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+    });
+
+    const dates = Object.keys(dateCounts).sort();
+    const counts = dates.map(d => dateCounts[d]);
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Judge Interactions',
+                data: counts,
+                backgroundColor: '#ff85c0',
+                borderColor: '#fff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                title: {
+                    display: true,
+                    text: 'Compliance Officer (Judge) Activity Over Time',
+                    color: '#ff69b4'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#2a3a5a' },
+                    ticks: { color: '#b0c4de' }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { 
+                        color: '#666666',
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+

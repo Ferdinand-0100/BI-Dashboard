@@ -907,3 +907,69 @@ function detectAnomalies() {
     processedData.anomalies.sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
+// Render Behavior Analysis
+function renderBehaviorAnalysis() {
+    // Normal behavior chart
+    renderNormalBehaviorChart();
+
+    // Anomalies list
+    const anomaliesList = document.getElementById('anomalies-list');
+    if (anomaliesList) {
+        anomaliesList.innerHTML = '<h3>Detected Anomalies</h3>' + 
+            processedData.anomalies.map(anomaly => `
+                <div class="evidence-item">
+                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
+                    Messages: ${anomaly.count} (baseline: ${anomaly.baseline}/day, ${anomaly.factor}x increase)<br>
+                    ${anomaly.hasEmbargoContent ? '<span class="badge anomaly">EMBARGO CONTENT</span>' : ''}
+                </div>
+            `).join('');
+    }
+
+    // Judge interactions chart
+    renderJudgeInteractionsChart();
+}
+
+function renderNormalBehaviorChart() {
+    const ctx = document.getElementById('normal-behavior-chart');
+    if (!ctx) return;
+
+    const agentLabels = Object.values(processedData.agents).map(a => a.label);
+    const messageCounts = Object.values(processedData.agents).map(a => a.messageCount);
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: agentLabels,
+            datasets: [{
+                label: 'Total Messages',
+                data: messageCounts,
+                backgroundColor: Object.values(processedData.agents).map(a => a.color),
+                borderColor: '#fff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#ffe4e1' },
+                    ticks: { color: '#666666' }
+                },
+                x: {
+                    grid: { color: '#ffe4e1' },
+                    ticks: { 
+                        color: '#666666',
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+

@@ -263,6 +263,7 @@
     <button class="nav-tab" data-tab="agents">Agents</button>
     <button class="nav-tab" data-tab="channels">Channels</button>
     <button class="nav-tab" data-tab="timeline">Round-by-Round</button>
+    <button class="nav-tab" data-tab="tableview">Table View</button>
     </div>
 
 <div id="overview" class="tab-content active">
@@ -427,6 +428,37 @@
 
 <!-- ================================================================
      TAB: TABLE VIEW
+     ================================================================ -->
+<div id="tableview" class="tab-content">
+    <div class="panel">
+        <h2>Table View</h2>
+        <p>All 912 communications in a flat, sortable table. Click any column header to sort. Use the filters to narrow down rows. Toggle the internal state column to inspect agent reasoning.</p>
+    </div>
+    <div class="filters-bar">
+        <label>Agent:</label>
+        <select id="tv-agent-filter"><option value="all">All Agents</option></select>
+        <label>Channel:</label>
+        <select id="tv-channel-filter"><option value="all">All Channels</option></select>
+        <label>Type:</label>
+        <select id="tv-type-filter"><option value="all">All Types</option></select>
+        <label>Keyword:</label>
+        <input type="text" id="tv-keyword" placeholder="Filter content..." style="width:200px;">
+        <label>Show internal state:</label>
+        <input type="checkbox" id="tv-show-state">
+        <button class="btn" id="tv-apply-btn">Apply</button>
+        <button class="btn-outline" id="tv-export-btn">Export CSV</button>
+    </div>
+    <div class="table-status" id="tv-status"></div>
+    <div class="data-table-wrap" id="tv-table-wrap">
+        <table id="tv-table">
+            <thead id="tv-thead"></thead>
+            <tbody id="tv-tbody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ================================================================
+     TAB: SEARCH & BROWSE
      ================================================================ -->
 <script>
 // ═══════════════════════════════════════════════════════════════════
@@ -791,6 +823,180 @@ function toggleRound(el) {
     const arrow = el.querySelector('.arrow');
     body.classList.toggle('open');
     arrow.classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TABLE VIEW (new)
+// ═══════════════════════════════════════════════════════════════════
+function renderTableView(allComms, agents, channels) {
+    // Populate filter dropdowns
+    const agentSel = document.getElementById('tv-agent-filter');
+    const chSel = document.getElementById('tv-channel-filter');
+    const typeSel = document.getElementById('tv-type-filter');
+    Object.entries(AGENT_META).forEach(([id, m]) => { agentSel.innerHTML += `<option value="${id}">${m.label} (${id})</option>`; });
+    Object.entries(CHANNEL_META).forEach(([ch, m]) => { chSel.innerHTML += `<option value="${ch}">${m.label}</option>`; });
+    const msgTypes = [...new Set(allComms.map(c => c.message_type))].sort();
+    msgTypes.forEach(t => { typeSel.innerHTML += `<option value="${t}">${t}</option>`; });
+
+    // State
+    let filteredData = [...allComms];
+    let sortCol = null;
+    let sortDir = 'asc';
+    let page = 0;
+    const PAGE_SIZE = 100;
+
+    const COLUMNS = [
+        { key: 'row',            label: '#',               sortable: false, cls: 'mono' },
+        { key: 'message_id',     label: 'Message ID',      sortable: true,  cls: 'mono' },
+        { key: 'timestamp',      label: 'Timestamp',       sortable: true,  cls: 'mono' },
+        { key: 'agent_id',       label: 'Agent ID',        sortable: true,  cls: 'mono' },
+        { key: 'agent_label',    label: 'Agent',           sortable: true,  cls: '' },
+        { key: 'channel',        label: 'Channel',         sortable: true,  cls: '' },
+        { key: 'message_type',   label: 'Type',            sortable: true,  cls: '' },
+        { key: 'recipients',     label: 'Recipients',      sortable: true,  cls: '' },
+        { key: 'responding_to',  label: 'Responding To',   sortable: true,  cls: 'mono' },
+        { key: 'content',        label: 'Content',         sortable: true,  cls: 'content-cell' }
+    ];
+    const STATE_COL = { key: 'deliberating', label: 'Internal State (Deliberating)', sortable: false, cls: 'thought-cell' };
+
+    function getColumns() {
+        const showState = document.getElementById('tv-show-state').checked;
+        return showState ? [...COLUMNS, STATE_COL] : COLUMNS;
+    }
+
+    function applyFilters() {
+        const af = agentSel.value;
+        const cf = chSel.value;
+        const tf = typeSel.value;
+        const kw = document.getElementById('tv-keyword').value.trim().toLowerCase();
+
+        filteredData = allComms.filter(c => {
+            if (af !== 'all' && c.agent_id !== af) return false;
+            if (cf !== 'all' && c.channel !== cf) return false;
+            if (tf !== 'all' && c.message_type !== tf) return false;
+            if (kw && !c.content.toLowerCase().includes(kw)) return false;
+            return true;
+        });
+        page = 0;
+        render();
+    }
+
+    function sortBy(colKey) {
+        if (sortCol === colKey) {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortCol = colKey;
+            sortDir = 'asc';
+        }
+        filteredData.sort((a, b) => {
+            let va = getCellValue(a, colKey);
+            let vb = getCellValue(b, colKey);
+            if (typeof va === 'string') va = va.toLowerCase();
+            if (typeof vb === 'string') vb = vb.toLowerCase();
+            if (va < vb) return sortDir === 'asc' ? -1 : 1;
+            if (va > vb) return sortDir === 'asc' ? 1 : -1;
+            return 0;
+        });
+        render();
+    }
+
+    function getCellValue(row, key) {
+        if (key === 'recipients') return (row.recipients || []).join(', ');
+        if (key === 'responding_to') return row.responding_to || '';
+        if (key === 'deliberating') return (row.internal_state && row.internal_state.deliberating) || '';
+        return row[key] || '';
+    }
+
+    function render() {
+        const cols = getColumns();
+        const thead = document.getElementById('tv-thead');
+        const tbody = document.getElementById('tv-tbody');
+        const status = document.getElementById('tv-status');
+
+        // Header
+        thead.innerHTML = '<tr>' + cols.map(col => {
+            let cls = '';
+            let arrow = '';
+            if (col.sortable) {
+                if (sortCol === col.key) {
+                    cls = sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc';
+                    arrow = sortDir === 'asc' ? '&#9650;' : '&#9660;';
+                } else {
+                    arrow = '&#9650;';
+                }
+            }
+            return `<th class="${cls}" ${col.sortable ? `onclick="tvSort('${col.key}')"` : ''}>
+                ${col.label}${col.sortable ? `<span class="sort-arrow">${arrow}</span>` : ''}
+            </th>`;
+        }).join('') + '</tr>';
+
+        // Body
+        const start = page * PAGE_SIZE;
+        const end = Math.min(start + PAGE_SIZE, filteredData.length);
+        const pageData = filteredData.slice(start, end);
+
+        tbody.innerHTML = pageData.map((row, i) => {
+            return '<tr>' + cols.map(col => {
+                if (col.key === 'row') return `<td class="${col.cls}">${start + i + 1}</td>`;
+                const val = getCellValue(row, col.key);
+                const display = col.key === 'content' ? escapeHtml(val).substring(0, 300) + (val.length > 300 ? '...' : '') :
+                               col.key === 'deliberating' ? escapeHtml(val).substring(0, 200) + (val.length > 200 ? '...' : '') :
+                               escapeHtml(val);
+                return `<td class="${col.cls}" title="${escapeHtml(val)}">${display}</td>`;
+            }).join('') + '</tr>';
+        }).join('');
+
+        // Status & pagination
+        const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+        let paginationHTML = '';
+        if (totalPages > 1) {
+            paginationHTML = '<div class="page-controls">';
+            paginationHTML += `<button ${page === 0 ? 'disabled' : ''} onclick="tvPage(${page-1})">&laquo; Prev</button>`;
+            for (let p = 0; p < totalPages; p++) {
+                if (totalPages <= 7 || p === 0 || p === totalPages-1 || Math.abs(p - page) <= 1) {
+                    paginationHTML += `<button class="${p === page ? 'active-page' : ''}" onclick="tvPage(${p})">${p+1}</button>`;
+                } else if (p === 1 && page > 3) {
+                    paginationHTML += '<span style="padding:0 4px">...</span>';
+                } else if (p === totalPages-2 && page < totalPages-4) {
+                    paginationHTML += '<span style="padding:0 4px">...</span>';
+                }
+            }
+            paginationHTML += `<button ${page === totalPages-1 ? 'disabled' : ''} onclick="tvPage(${page+1})">Next &raquo;</button>`;
+            paginationHTML += '</div>';
+        }
+        status.innerHTML = `<span>Showing ${start+1}&ndash;${end} of ${filteredData.length} rows${sortCol ? ` (sorted by ${sortCol} ${sortDir})` : ''}</span>${paginationHTML}`;
+    }
+
+    function exportCSV() {
+        const cols = getColumns();
+        const header = cols.filter(c => c.key !== 'row').map(c => c.label).join(',');
+        const rows = filteredData.map(row => {
+            return cols.filter(c => c.key !== 'row').map(col => {
+                let val = getCellValue(row, col.key);
+                val = String(val).replace(/"/g, '""');
+                return `"${val}"`;
+            }).join(',');
+        });
+        const csv = header + '\n' + rows.join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'mc1_communications.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    // Global functions for inline onclick handlers
+    window.tvSort = sortBy;
+    window.tvPage = function(p) { page = p; render(); document.getElementById('tv-table-wrap').scrollTop = 0; };
+
+    document.getElementById('tv-apply-btn').addEventListener('click', applyFilters);
+    document.getElementById('tv-export-btn').addEventListener('click', exportCSV);
+    document.getElementById('tv-keyword').addEventListener('keypress', e => { if (e.key === 'Enter') applyFilters(); });
+    document.getElementById('tv-show-state').addEventListener('change', render);
+
+    applyFilters();
 }
 
 // ═══════════════════════════════════════════════════════════════════

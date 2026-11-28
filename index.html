@@ -456,6 +456,7 @@
         <button class="nav-tab" onclick="showTab('timeline')">Timeline</button>
         <button class="nav-tab" onclick="showTab('network')">Agent Network</button>
         <button class="nav-tab" onclick="showTab('behavior')">Behavior Analysis</button>
+        <button class="nav-tab" onclick="showTab('warnings')">Warning Signals</button>
         <a href="dataset.html" class="nav-tab" style="text-decoration:none;color:#666;">📊 Dataset Explorer</a>
     </div>
 
@@ -559,6 +560,28 @@
             <div class="chart-container">
                 <canvas id="judge-interactions-chart"></canvas>
             </div>
+        </div>
+    </div>
+
+    <div id="warnings" class="tab-content">
+        <div class="panel">
+            <h2>Warning Signal Detection</h2>
+            <p style="margin-bottom: 20px;">Identifying precursor events and missed opportunities to prevent the breach.</p>
+        </div>
+
+        <div class="panel">
+            <h2>Leading Indicators</h2>
+            <div id="leading-indicators"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Prior Deviations from Expected Behavior</h2>
+            <div id="prior-deviations"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Why Prior Incidents Didn't Trigger Response</h2>
+            <div id="missed-signals"></div>
         </div>
     </div>
 

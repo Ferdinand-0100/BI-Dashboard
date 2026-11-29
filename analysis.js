@@ -75,7 +75,7 @@ function processAllData() {
     
     console.log('Starting data processing. Total rounds:', rawData.rounds.length);
 
-    // Process each round
+    // Process each round (one per hour)
     rawData.rounds.forEach((round, roundIndex) => {
         const timestamp = new Date(round.hour);
         const context = round.environment_context;

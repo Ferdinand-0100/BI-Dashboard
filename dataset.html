@@ -264,6 +264,7 @@
     <button class="nav-tab" data-tab="channels">Channels</button>
     <button class="nav-tab" data-tab="timeline">Round-by-Round</button>
     <button class="nav-tab" data-tab="tableview">Table View</button>
+    <button class="nav-tab" data-tab="search">Search</button>
     </div>
 
 <div id="overview" class="tab-content active">
@@ -459,6 +460,27 @@
 
 <!-- ================================================================
      TAB: SEARCH & BROWSE
+     ================================================================ -->
+<div id="search" class="tab-content">
+    <div class="panel">
+        <h2>Full-Text Search</h2>
+        <p>Search across all 912 messages by keyword. Results include agent, channel, timestamp, and internal state.</p>
+    </div>
+    <div class="filters-bar">
+        <label>Search:</label>
+        <input type="text" id="search-input" placeholder="e.g. embargo, CivicLoom, merger..." style="width:320px;">
+        <label>Agent:</label>
+        <select id="search-agent-filter"><option value="all">All Agents</option></select>
+        <label>Channel:</label>
+        <select id="search-channel-filter"><option value="all">All Channels</option></select>
+        <button class="btn" id="search-btn">Search</button>
+    </div>
+    <div id="search-summary" style="margin-bottom:12px;font-weight:600;color:var(--text-muted);"></div>
+    <div id="search-results" class="round-browser"></div>
+</div>
+
+<!-- ================================================================
+     SCRIPTS
      ================================================================ -->
 <script>
 // ═══════════════════════════════════════════════════════════════════
@@ -997,6 +1019,64 @@ function renderTableView(allComms, agents, channels) {
     document.getElementById('tv-show-state').addEventListener('change', render);
 
     applyFilters();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SEARCH TAB
+// ═══════════════════════════════════════════════════════════════════
+function renderSearch(allComms, agents, channels) {
+    const agentSel = document.getElementById('search-agent-filter');
+    const chSel = document.getElementById('search-channel-filter');
+    Object.entries(AGENT_META).forEach(([id, m]) => { agentSel.innerHTML += `<option value="${id}">${m.label}</option>`; });
+    Object.entries(CHANNEL_META).forEach(([ch, m]) => { chSel.innerHTML += `<option value="${ch}">${m.label}</option>`; });
+
+    function doSearch() {
+        const query = document.getElementById('search-input').value.trim().toLowerCase();
+        const agentFilter = agentSel.value;
+        const chFilter = chSel.value;
+        const results = document.getElementById('search-results');
+        const summary = document.getElementById('search-summary');
+
+        let filtered = allComms;
+        if (agentFilter !== 'all') filtered = filtered.filter(c => c.agent_id === agentFilter);
+        if (chFilter !== 'all') filtered = filtered.filter(c => c.channel === chFilter);
+        if (query) {
+            filtered = filtered.filter(c =>
+                c.content.toLowerCase().includes(query) ||
+                (c.internal_state && c.internal_state.deliberating && c.internal_state.deliberating.toLowerCase().includes(query))
+            );
+        }
+
+        summary.textContent = `${filtered.length} result${filtered.length !== 1 ? 's' : ''} found` + (query ? ` for "${query}"` : '');
+
+        results.innerHTML = filtered.slice(0, 200).map(c => {
+            const meta = AGENT_META[c.agent_id] || { label: c.agent_id, color: '#999' };
+            const chMeta = CHANNEL_META[c.channel] || { label: c.channel };
+            const thought = c.internal_state && c.internal_state.deliberating;
+            let content = c.content;
+            let thoughtText = thought || '';
+            if (query) {
+                const re = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+                content = content.replace(re, '<mark>$1</mark>');
+                if (thoughtText) thoughtText = thoughtText.replace(re, '<mark>$1</mark>');
+            }
+            return `<div class="msg-item" style="border-left-color:${meta.color}">
+                <div class="msg-meta">
+                    <span style="color:${meta.color};font-weight:700">${meta.label}</span>
+                    <span class="pill ${c.channel}">${chMeta.label || c.channel}</span>
+                    <span>&rarr; ${(c.recipients||[]).join(', ')}</span>
+                    <span>${c.timestamp}</span>
+                    <span style="float:right;font-size:0.78em;color:#999">${c.message_id}</span>
+                </div>
+                <div class="msg-content">${content}</div>
+                ${thought ? `<div class="msg-thought">${thoughtText}</div>` : ''}
+            </div>`;
+        }).join('') + (filtered.length > 200 ? `<p style="text-align:center;color:var(--text-muted);padding:20px;">Showing first 200 of ${filtered.length} results</p>` : '');
+    }
+
+    document.getElementById('search-btn').addEventListener('click', doSearch);
+    document.getElementById('search-input').addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(); });
+    doSearch();
 }
 
 // ═══════════════════════════════════════════════════════════════════

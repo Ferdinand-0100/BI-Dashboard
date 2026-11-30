@@ -457,6 +457,7 @@
         <button class="nav-tab" onclick="showTab('network')">Agent Network</button>
         <button class="nav-tab" onclick="showTab('behavior')">Behavior Analysis</button>
         <button class="nav-tab" onclick="showTab('warnings')">Warning Signals</button>
+        <button class="nav-tab" onclick="showTab('conclusion')">Conclusion</button>
         <a href="dataset.html" class="nav-tab" style="text-decoration:none;color:#666;">📊 Dataset Explorer</a>
     </div>
 
@@ -582,6 +583,23 @@
         <div class="panel">
             <h2>Why Prior Incidents Didn't Trigger Response</h2>
             <div id="missed-signals"></div>
+        </div>
+    </div>
+
+    <div id="conclusion" class="tab-content">
+        <div class="panel">
+            <h2>Investigation Findings</h2>
+            <div class="conclusion-box" id="final-conclusion"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Evidence Summary</h2>
+            <div id="evidence-summary"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Recommendations</h2>
+            <div id="recommendations"></div>
         </div>
     </div>
 

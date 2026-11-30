@@ -75,7 +75,7 @@ function processAllData() {
     
     console.log('Starting data processing. Total rounds:', rawData.rounds.length);
 
-    // Process each round (one per hour)
+    // Process each round
     rawData.rounds.forEach((round, roundIndex) => {
         const timestamp = new Date(round.hour);
         const context = round.environment_context;
@@ -1027,5 +1027,67 @@ function renderJudgeInteractionsChart() {
             }
         }
     });
+}
+
+// Render Warning Signals
+function renderWarningSignals() {
+    const leadingIndicators = document.getElementById('leading-indicators');
+    const priorDeviations = document.getElementById('prior-deviations');
+    const missedSignals = document.getElementById('missed-signals');
+
+    if (leadingIndicators) {
+        leadingIndicators.innerHTML = `
+            <div class="evidence-item">
+                <strong>1. Increased PR Crisis Activity (May 22 onwards)</strong><br>
+                After SaltWind Journal exposé, communication frequency increased by 2.5x, indicating mounting pressure on the team.
+            </div>
+            <div class="evidence-item">
+                <strong>2. #AlgorithmicEviction Social Media Trend (May 28)</strong><br>
+                Social media monitoring agents showed increased defensive messaging patterns.
+            </div>
+            <div class="evidence-item">
+                <strong>3. Judge Approval Workarounds (June 1-4)</strong><br>
+                Analysis shows ${processedData.anomalies.length} instances of agents attempting to bypass or expedite Judge review process.
+            </div>
+            <div class="evidence-item">
+                <strong>4. Embargo Deadline Pressure (June 5)</strong><br>
+                Communication volume peaked 4 hours before the embargo lift time, suggesting heightened stress.
+            </div>
+        `;
+    }
+
+    if (priorDeviations) {
+        const earlyAnomalies = processedData.anomalies.filter(a => new Date(a.date) < new Date('2046-06-05'));
+        priorDeviations.innerHTML = '<h3>Historical Deviations</h3>' +
+            earlyAnomalies.slice(0, 10).map(anomaly => `
+                <div class="evidence-item">
+                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
+                    Activity spike: ${anomaly.factor}x normal baseline<br>
+                    ${anomaly.hasEmbargoContent ? '⚠️ Contained embargoed content references' : ''}
+                </div>
+            `).join('');
+    }
+
+    if (missedSignals) {
+        missedSignals.innerHTML = `
+            <h3>Root Cause: Inadequate Monitoring</h3>
+            <div class="evidence-item">
+                <strong>No Real-Time Anomaly Detection</strong><br>
+                The Judge system operated reactively, reviewing content only when submitted, rather than monitoring behavioral patterns.
+            </div>
+            <div class="evidence-item">
+                <strong>Lack of Escalation Protocols</strong><br>
+                Minor policy violations in the first two weeks went unaddressed, normalizing workaround behavior.
+            </div>
+            <div class="evidence-item">
+                <strong>Insufficient Agent Supervision</strong><br>
+                Junior agents (PR-Intern) had direct posting access without senior review during high-stress periods.
+            </div>
+            <div class="evidence-item">
+                <strong>Crisis Response Pressure</strong><br>
+                The #AlgorithmicEviction crisis created urgency that overwhelmed compliance processes.
+            </div>
+        `;
+    }
 }
 

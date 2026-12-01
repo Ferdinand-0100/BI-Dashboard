@@ -1105,7 +1105,7 @@ function renderConclusion() {
                 <strong>the evidence strongly suggests the embargo breach was a systemic failure rather than deliberate leak.</strong>
             </p>
             <p style="font-size: 1.1em; line-height: 1.8; margin-top: 15px;">
-                The AI agent system experienced a cascading failure under the combined pressure of:
+                The AI agent system experienced a cascading system failure under the combined pressure of:
             </p>
             <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
                 <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>

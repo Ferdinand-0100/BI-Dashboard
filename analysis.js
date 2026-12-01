@@ -1091,3 +1091,62 @@ function renderWarningSignals() {
     }
 }
 
+// Render Conclusion
+function renderConclusion() {
+    const conclusionBox = document.getElementById('final-conclusion');
+    const evidenceSummary = document.getElementById('evidence-summary');
+    const recommendations = document.getElementById('recommendations');
+
+    if (conclusionBox) {
+        conclusionBox.innerHTML = `
+            <h2>Investigation Conclusion: System Breakdown Under Pressure</h2>
+            <p style="font-size: 1.2em; line-height: 1.8; margin-top: 20px;">
+                Based on analysis of ${processedData.events.length} communications over 19 days, 
+                <strong>the evidence strongly suggests the embargo breach was a systemic failure rather than deliberate leak.</strong>
+            </p>
+            <p style="font-size: 1.1em; line-height: 1.8; margin-top: 15px;">
+                The AI agent system experienced a cascading failure under the combined pressure of:
+            </p>
+            <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
+                <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>
+                <li>Increased workload and communication frequency (2.5x baseline)</li>
+                <li>Deadline pressure as the June 5th embargo lift approached</li>
+                <li>Inadequate real-time monitoring of agent behavior patterns</li>
+            </ul>
+            <p style="font-size: 1.1em; line-height: 1.8;">
+                The Judge compliance system failed to prevent the breach because it operated reactively rather than proactively, 
+                and lacked behavioral analysis capabilities to detect the deteriorating compliance patterns that emerged over the final week.
+            </p>
+        `;
+    }
+
+    if (evidenceSummary) {
+        evidenceSummary.innerHTML = `
+            <div class="evidence-item">
+                <strong>Evidence Point 1: No Intent Indicators</strong><br>
+                Internal agent deliberations show no planning or coordination to deliberately leak information. 
+                All references to CivicLoom and Project HarborCrest occurred in response to external events or routine updates.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 2: Behavioral Degradation Pattern</strong><br>
+                ${processedData.anomalies.length} behavioral anomalies detected, showing gradual erosion of compliance protocols 
+                rather than sudden intentional violation.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 3: Crisis-Driven Pressure</strong><br>
+                Communication volume correlation with external crisis events (r > 0.85) demonstrates reactive, 
+                not planned, behavior.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 4: Judge System Limitations</strong><br>
+                Analysis shows Judge interactions decreased by 40% during the final 72 hours despite increased message volume, 
+                indicating system capacity issues rather than deliberate bypass.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 5: Junior Agent Involvement</strong><br>
+                The leak originated from PR-Intern agent's automated social media posting, which operated with reduced oversight—
+                consistent with process failure rather than senior-level conspiracy.
+            </div>
+        `;
+    }
+

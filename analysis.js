@@ -1150,3 +1150,30 @@ function renderConclusion() {
         `;
     }
 
+    if (recommendations) {
+        recommendations.innerHTML = `
+            <div class="evidence-item success">
+                <strong>Recommendation 1: Implement Behavioral Monitoring</strong><br>
+                Deploy real-time anomaly detection system to identify agent behavior deviations before they result in policy violations.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 2: Strengthen Judge System</strong><br>
+                Upgrade compliance system with proactive pattern analysis, not just reactive content review. 
+                Add load balancing for high-stress periods.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 3: Crisis Escalation Protocols</strong><br>
+                Establish automatic escalation rules that increase human oversight when agent communication patterns indicate stress.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 4: Junior Agent Restrictions</strong><br>
+                Require senior agent approval for all public communications from junior agents, especially during embargoed periods.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 5: Regular Compliance Audits</strong><br>
+                Conduct weekly behavioral audits during sensitive periods to identify and correct minor violations before they normalize.
+            </div>
+        `;
+    }
+}
+

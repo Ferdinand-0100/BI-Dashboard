@@ -216,7 +216,7 @@ function buildNetwork() {
         }
 
         // Handle responding_to relationships
-        if (event.respondingTo) {
+        if (event.respondingTo !== undefined) {
             const originalEvent = processedData.events.find(e => e.id === event.respondingTo);
             if (originalEvent && originalEvent.agentId !== event.agentId) {
                 const linkKey = `${event.agentId}-${originalEvent.agentId}`;

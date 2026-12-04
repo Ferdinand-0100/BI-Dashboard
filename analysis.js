@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadData() {
     try {
         console.log('Attempting to load data...');
+        if (location.protocol === 'file:') console.warn('Serve over http:// for fetch to work');
         const response = await fetch('MC1_final_00.json');
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);

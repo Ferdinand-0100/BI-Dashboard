@@ -1071,7 +1071,7 @@ function renderSearch(allComms, agents, channels) {
                 <div class="msg-content">${content}</div>
                 ${thought ? `<div class="msg-thought">${thoughtText}</div>` : ''}
             </div>`;
-        }).join('') + (filtered.length > 200 ? `<p style="text-align:center;color:var(--text-muted);padding:20px;">Showing first 200 of ${filtered.length} results</p>` : '');
+        }).join('') + (filtered.length > 200 ? `<p style="text-align:center;color:var(--text-muted);padding:18px 20px;">Showing first 200 of ${filtered.length} results</p>` : '');
     }
 
     document.getElementById('search-btn').addEventListener('click', doSearch);

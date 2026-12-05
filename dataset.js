@@ -32,20 +32,46 @@ const ENTITIES = [
     { name: '@HorizonMgmt & @PinnacleResidential', desc: 'Major TenantThread clients discussed during the crisis.' }
 ];
 
-document.addEventListener('DOMContentLoaded', async () => {
-    try {
-        const resp = await fetch('MC1_final_00.json');
-        DATA = await resp.json();
-    } catch(e) {
-        document.body.innerHTML += `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:9999">
-            <div style="background:#fff;padding:40px;border-radius:12px;border:3px solid var(--pink-500);max-width:500px;text-align:center">
-                <h2 style="color:#dc143c">Data Loading Error</h2>
-                <p>Failed to load <code>MC1_final_00.json</code>.</p>
-                <p style="color:#666;font-size:0.9em;margin-top:12px">Make sure you're accessing this page via a web server (e.g. <code>python -m http.server</code>).</p>
-            </div></div>`;
-        return;
+document.addEventListener('DOMContentLoaded', () => {
+    const errorPanel = document.getElementById('data-load-error');
+    const errorMessage = document.getElementById('data-load-error-message');
+    const retryButton = document.getElementById('data-load-retry');
+
+    retryButton.addEventListener('click', loadDataset);
+    loadDataset();
+
+    async function loadDataset() {
+        errorPanel.hidden = true;
+        retryButton.disabled = true;
+        retryButton.textContent = 'Loading...';
+
+        try {
+            const response = await fetch('MC1_final_00.json');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            if (!data || !Array.isArray(data.rounds)) {
+                throw new Error('The dataset does not contain a valid rounds array.');
+            }
+
+            DATA = data;
+        } catch (error) {
+            console.error('Error loading dataset:', error);
+            errorMessage.textContent = error instanceof Error
+                ? `Failed to load MC1_final_00.json: ${error.message}. Make sure you are accessing this page via a web server and that the file is in the same directory.`
+                : 'Failed to load MC1_final_00.json. Make sure you are accessing this page via a web server and that the file is in the same directory.';
+            errorPanel.hidden = false;
+            retryButton.disabled = false;
+            retryButton.textContent = 'Retry loading data';
+            return;
+        }
+
+        retryButton.disabled = false;
+        retryButton.textContent = 'Retry loading data';
+        initAll();
     }
-    initAll();
 });
 
 // ═══════════════════════════════════════════════════════════════════

@@ -37,7 +37,11 @@ function renderNetwork() {
 
     const EDGE_COLOR_NORMAL = '#c084a0';
     const EDGE_COLOR_CRITICAL = '#dc143c';
-    const ARROW_SIZE = 7;
+    const NODE_STROKE = 2.5;
+    const NODE_OVERLAP = 1.5;
+    const markerUrl = d => d.critical
+        ? 'url(#network-arrow-critical)'
+        : 'url(#network-arrow-normal)';
 
     // ── Bidirectional pair detection ────────────────────────────────────────
     const pairKey = (a, b) => [a, b].sort().join('|');
@@ -81,7 +85,7 @@ function renderNetwork() {
             .style('border', '1px solid #ffb3d9')
             .style('border-radius', '6px')
             .style('cursor', 'pointer')
-            .style('font-size', '0.85em')
+            .style('font-size', '0.95em')
             .style('color', '#ff69b4');
     }
 
@@ -108,7 +112,7 @@ function renderNetwork() {
         .style('border', '1px solid #ffb3d9')
         .style('border-radius', '8px')
         .style('padding', '10px 14px')
-        .style('font-size', '0.8em')
+        .style('font-size', '0.9em')
         .style('color', '#555')
         .style('z-index', '10')
         .style('line-height', '1.9');
@@ -151,7 +155,7 @@ function renderNetwork() {
         .style('background', 'rgba(255,240,245,0.97)')
         .style('border-left', '1px solid #ffb3d9')
         .style('padding', '20px 15px')
-        .style('font-size', '0.88em')
+        .style('font-size', '0.95em')
         .style('color', '#333')
         .style('overflow-y', 'auto')
         .style('display', 'none')
@@ -164,6 +168,26 @@ function renderNetwork() {
         .attr('width', width)
         .attr('height', height)
         .style('cursor', 'grab');
+
+    const defs = svg.append('defs');
+
+    [
+        ['network-arrow-normal', EDGE_COLOR_NORMAL],
+        ['network-arrow-critical', EDGE_COLOR_CRITICAL]
+    ].forEach(([id, color]) => {
+        defs.append('marker')
+            .attr('id', id)
+            .attr('viewBox', '0 -6 12 12')
+            .attr('refX', 12)
+            .attr('refY', 0)
+            .attr('markerWidth', 12)
+            .attr('markerHeight', 12)
+            .attr('markerUnits', 'userSpaceOnUse')
+            .attr('orient', 'auto')
+            .append('path')
+            .attr('d', 'M0,-5 L12,0 L0,5 Z')
+            .attr('fill', color);
+    });
 
     const zoom = d3.zoom()
         .scaleExtent([0.2, 5])
@@ -209,7 +233,9 @@ function renderNetwork() {
             d.critical ? EDGE_COLOR_CRITICAL : EDGE_COLOR_NORMAL
         )
         .attr('stroke-opacity', d => d.critical ? 0.85 : 0.55)
-        .attr('stroke-width', d => strokeW(d.value));
+        .attr('stroke-width', d => strokeW(d.value))
+        .attr('stroke-linecap', 'round')
+        .attr('marker-end', markerUrl);
 
     // ── Edge weight labels ──────────────────────────────────────────────────
     const linkLabel = g.append('g')
@@ -217,7 +243,7 @@ function renderNetwork() {
         .data(processedData.network.links)
         .join('text')
         .text(d => d.value)
-        .attr('font-size', '11px')
+        .attr('font-size', '14px')
         .attr('font-weight', '600')
         .attr('fill', '#333')
         .attr('text-anchor', 'middle')
@@ -229,8 +255,6 @@ function renderNetwork() {
         .style('pointer-events', 'none');
 
     // ── Arrowhead triangles ─────────────────────────────────────────────────
-    const arrowGroup = g.append('g').attr('class', 'arrows');
-
     // ── Nodes ───────────────────────────────────────────────────────────────
     const node = g.append('g')
         .selectAll('g')
@@ -258,7 +282,7 @@ function renderNetwork() {
         .attr('r', d => nodeR(d))
         .attr('fill', d => d.color)
         .attr('stroke', '#fff')
-        .attr('stroke-width', 2.5);
+        .attr('stroke-width', NODE_STROKE);
 
     // Message count inside circle
     node.append('text')
@@ -266,7 +290,7 @@ function renderNetwork() {
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'middle')
         .attr('fill', '#fff')
-        .attr('font-size', '12px')
+        .attr('font-size', '16px')
         .attr('font-weight', 'bold')
         .style('pointer-events', 'none');
 
@@ -274,10 +298,10 @@ function renderNetwork() {
     node.append('text')
         .text(d => d.label)
         .attr('x', 0)
-        .attr('y', d => nodeR(d) + 16)
+        .attr('y', d => nodeR(d) + 20)
         .attr('text-anchor', 'middle')
         .attr('fill', '#222')
-        .attr('font-size', '12px')
+        .attr('font-size', '16px')
         .attr('font-weight', 'bold')
         .style('paint-order', 'stroke')
         .style('stroke', 'white')
@@ -339,6 +363,13 @@ function renderNetwork() {
         });
 
     // ── Focus / highlight ───────────────────────────────────────────────────
+    function isIncidentLink(l, nodeId) {
+        const s = typeof l.source === 'object' ? l.source.id : l.source;
+        const t = typeof l.target === 'object' ? l.target.id : l.target;
+
+        return s === nodeId || t === nodeId;
+    }
+
     function focusNode(d) {
         const connected = new Set([d.id]);
 
@@ -365,23 +396,21 @@ function renderNetwork() {
             .duration(250)
             .attr('opacity', n => connected.has(n.id) ? 1 : 0.1);
 
+        link.attr('marker-end', l =>
+            isIncidentLink(l, d.id) ? markerUrl(l) : null
+        );
+
         link.transition()
             .duration(250)
-            .attr('stroke-opacity', l => {
-                const s = typeof l.source === 'object' ? l.source.id : l.source;
-                const t = typeof l.target === 'object' ? l.target.id : l.target;
-
-                return (s === d.id || t === d.id) ? 0.95 : 0.04;
-            });
+            .attr('stroke-opacity', l =>
+                isIncidentLink(l, d.id) ? 0.95 : 0.04
+            );
 
         linkLabel.transition()
             .duration(250)
-            .attr('opacity', l => {
-                const s = typeof l.source === 'object' ? l.source.id : l.source;
-                const t = typeof l.target === 'object' ? l.target.id : l.target;
-
-                return (s === d.id || t === d.id) ? 1 : 0;
-            });
+            .attr('opacity', l =>
+                isIncidentLink(l, d.id) ? 1 : 0
+            );
     }
 
     function clearFocus() {
@@ -400,7 +429,8 @@ function renderNetwork() {
             .duration(250)
             .attr('opacity', 1);
 
-        link.transition()
+        link.attr('marker-end', markerUrl)
+            .transition()
             .duration(250)
             .attr('stroke-opacity', d => d.critical ? 0.85 : 0.55);
 
@@ -541,7 +571,6 @@ function renderNetwork() {
     }
 
     // ── Path geometry ───────────────────────────────────────────────────────
-    const ARROW_PAD = 3;
     const CURVE_OFFSET = 45;
 
     function edgePath(d) {
@@ -551,25 +580,27 @@ function renderNetwork() {
         const tgtId = typeof d.target === 'object' ? d.target.id : d.target;
         const srcId = typeof d.source === 'object' ? d.source.id : d.source;
 
-        const rTgt = (radiusById[tgtId] || NODE_MIN) + ARROW_PAD;
-        const rSrc = radiusById[srcId] || NODE_MIN;
+        const rTgt = (radiusById[tgtId] || NODE_MIN)
+            + NODE_STROKE / 2 - NODE_OVERLAP;
+        const rSrc = (radiusById[srcId] || NODE_MIN)
+            + NODE_STROKE / 2 - NODE_OVERLAP;
 
         const dx = tx - sx, dy = ty - sy;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-        const ux = dx / dist;
-        const uy = dy / dist;
-
-        const ox = sx + ux * rSrc;
-        const oy = sy + uy * rSrc;
-
         if (d._curveDir === 0) {
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const ox = sx + ux * rSrc;
+            const oy = sy + uy * rSrc;
             const ex = tx - ux * rTgt;
             const ey = ty - uy * rTgt;
 
             return `M${ox},${oy} L${ex},${ey}`;
         }
 
+        const ux = dx / dist;
+        const uy = dy / dist;
         const mx = (sx + tx) / 2;
         const my = (sy + ty) / 2;
 
@@ -578,6 +609,12 @@ function renderNetwork() {
 
         const cpx = mx + perp[0] * offset;
         const cpy = my + perp[1] * offset;
+
+        const dsx = cpx - sx;
+        const dsy = cpy - sy;
+        const dsl = Math.sqrt(dsx * dsx + dsy * dsy) || 1;
+        const ox = sx + (dsx / dsl) * rSrc;
+        const oy = sy + (dsy / dsl) * rSrc;
 
         const dex = tx - cpx;
         const dey = ty - cpy;
@@ -611,84 +648,8 @@ function renderNetwork() {
         ];
     }
 
-    // ── Arrowhead group ─────────────────────────────────────────────────────
-    const ARROW_HEAD_SIZE = 8;
-
-    const arrowPaths = g.append('g')
-        .attr('class', 'arrowheads')
-        .style('pointer-events', 'none');
-
-    function updateArrows() {
-        const arrows = arrowPaths.selectAll('path')
-            .data(processedData.network.links);
-
-        arrows.join('path')
-            .attr('fill', d =>
-                d.critical ? EDGE_COLOR_CRITICAL : EDGE_COLOR_NORMAL
-            )
-            .attr('fill-opacity', d => d.critical ? 0.9 : 0.65)
-            .attr('d', d => {
-                const sx = d.source.x, sy = d.source.y;
-                const tx = d.target.x, ty = d.target.y;
-
-                const tgtId = typeof d.target === 'object'
-                    ? d.target.id
-                    : d.target;
-
-                const rTgt = (radiusById[tgtId] || NODE_MIN) + ARROW_PAD;
-
-                let ux, uy;
-
-                if (d._curveDir === 0) {
-                    const dx = tx - sx, dy = ty - sy;
-                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-
-                    ux = dx / dist;
-                    uy = dy / dist;
-                } else {
-                    const mx = (sx + tx) / 2;
-                    const my = (sy + ty) / 2;
-
-                    const dx = tx - sx;
-                    const dy = ty - sy;
-
-                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-                    const perp = [-dy / dist, dx / dist];
-
-                    const offset = d._curveDir * CURVE_OFFSET;
-
-                    const cpx = mx + perp[0] * offset;
-                    const cpy = my + perp[1] * offset;
-
-                    const dex = tx - cpx;
-                    const dey = ty - cpy;
-
-                    const dl = Math.sqrt(dex * dex + dey * dey) || 1;
-
-                    ux = dex / dl;
-                    uy = dey / dl;
-                }
-
-                const tipX = tx - ux * rTgt;
-                const tipY = ty - uy * rTgt;
-
-                const baseX = tipX - ux * ARROW_HEAD_SIZE * 1.6;
-                const baseY = tipY - uy * ARROW_HEAD_SIZE * 1.6;
-
-                const px = -uy * ARROW_HEAD_SIZE;
-                const py = ux * ARROW_HEAD_SIZE;
-
-                return `
-                    M${tipX},${tipY}
-                    L${baseX + px},${baseY + py}
-                    L${baseX - px},${baseY - py}
-                    Z
-                `;
-            });
-    }
-
     // ── Tick ────────────────────────────────────────────────────────────────
-    simulation.on('tick', () => {
+    function updateNetwork() {
         link.attr('d', edgePath);
 
         linkLabel.each(function(d) {
@@ -702,12 +663,9 @@ function renderNetwork() {
         node.attr('transform', d =>
             `translate(${d.x},${d.y})`
         );
+    }
 
-        updateArrows();
-    });
-
-    // Auto fit-to-view when simulation settles
-    simulation.on('end', fitView);
+    node.raise();
 
     function fitView() {
         const bounds = g.node().getBBox();
@@ -725,13 +683,17 @@ function renderNetwork() {
         const tx = (width - bounds.width * scale) / 2 - bounds.x * scale;
         const ty = (height - bounds.height * scale) / 2 - bounds.y * scale;
 
-        svg.transition()
-            .duration(600)
-            .call(
-                zoom.transform,
-                d3.zoomIdentity.translate(tx, ty).scale(scale)
-            );
+        svg.call(
+            zoom.transform,
+            d3.zoomIdentity.translate(tx, ty).scale(scale)
+        );
     }
+
+    simulation.stop();
+    simulation.tick(240);
+    updateNetwork();
+    fitView();
+    simulation.on('tick', updateNetwork);
 
     // ── Drag ────────────────────────────────────────────────────────────────
     function dragstarted(ev, d) {

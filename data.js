@@ -61,58 +61,22 @@ const agentMetadata = {
 // ============================================
 
 async function loadData() {
-    try {
-        console.log('Attempting to load data...');
+    console.log('Attempting to load data...');
 
-        const response = await fetch('MC1_final_00.json');
+    const response = await fetch('MC1_final_00.json');
 
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        rawData = await response.json();
-
-        console.log(
-            'Data loaded successfully. Rounds:',
-            rawData.rounds ? rawData.rounds.length : 0
-        );
-
-    } catch (error) {
-        console.error('Error loading data:', error);
-
-        document.body.innerHTML += `
-            <div style="
-                position: fixed;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                background: white;
-                padding: 30px;
-                border: 3px solid #ff69b4;
-                border-radius: 10px;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                max-width: 500px;
-                z-index: 10000;
-            ">
-                <h2 style="color: #dc143c; margin-bottom: 15px;">
-                    Data Loading Error
-                </h2>
-
-                <p style="color: #333; margin-bottom: 10px;">
-                    Failed to load MC1_final_00.json
-                </p>
-
-                <p style="color: #666; font-size: 0.9em;">
-                    Error: ${error.message}
-                </p>
-
-                <p style="color: #666; font-size: 0.9em; margin-top: 15px;">
-                    Make sure you are accessing this page via a web server
-                    and that MC1_final_00.json is in the same directory.
-                </p>
-            </div>
-        `;
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
     }
+
+    const data = await response.json();
+
+    if (!data || !Array.isArray(data.rounds)) {
+        throw new Error('The dataset does not contain a valid rounds array.');
+    }
+
+    rawData = data;
+    console.log('Data loaded successfully. Rounds:', rawData.rounds.length);
 }
 
 // ============================================
@@ -120,35 +84,19 @@ async function loadData() {
 // ============================================
 
 function processAllData() {
-    if (!rawData || !rawData.rounds) {
-        console.error('No data to process. rawData:', rawData);
-
-        document.body.innerHTML += `
-            <div style="
-                position: fixed;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                background: white;
-                padding: 30px;
-                border: 3px solid #ff69b4;
-                border-radius: 10px;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                max-width: 500px;
-                z-index: 10000;
-            ">
-                <h2 style="color: #dc143c;">
-                    Data Processing Error
-                </h2>
-
-                <p style="color: #333;">
-                    No rounds found in data.
-                </p>
-            </div>
-        `;
-
-        return;
+    if (!rawData || !Array.isArray(rawData.rounds)) {
+        throw new Error('No valid rounds were found in the dataset.');
     }
+
+    processedData = {
+        events: [],
+        agents: {},
+        timeline: [],
+        network: { nodes: [], links: [] },
+        anomalies: [],
+        judgeInteractions: [],
+        leakEvent: null
+    };
 
     console.log(
         'Starting data processing. Total rounds:',

@@ -26,10 +26,34 @@ function clearCrossFilter() {
 }
 
 // INITIALIZATION
-document.addEventListener('DOMContentLoaded', async () => {
-    await loadData();
-    processAllData();
-    renderAllVisualizations();
+document.addEventListener('DOMContentLoaded', () => {
+    const errorPanel = document.getElementById('data-load-error');
+    const errorMessage = document.getElementById('data-load-error-message');
+    const retryButton = document.getElementById('data-load-retry');
+
+    retryButton.addEventListener('click', initializeDashboard);
+    initializeDashboard();
+
+    async function initializeDashboard() {
+        errorPanel.hidden = true;
+        retryButton.disabled = true;
+        retryButton.textContent = 'Loading...';
+
+        try {
+            await loadData();
+            processAllData();
+            renderAllVisualizations();
+        } catch (error) {
+            console.error('Unable to initialize dashboard:', error);
+            errorMessage.textContent = error instanceof Error
+                ? `Failed to load or process MC1_final_00.json: ${error.message}`
+                : 'Failed to load or process MC1_final_00.json.';
+            errorPanel.hidden = false;
+        } finally {
+            retryButton.disabled = false;
+            retryButton.textContent = 'Retry loading data';
+        }
+    }
 });
 
 function renderAllVisualizations() {

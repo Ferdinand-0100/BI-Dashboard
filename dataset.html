@@ -256,17 +256,6 @@
 <!-- ================================================================
      TAB: OVERVIEW
      ================================================================ -->
-
-<div class="nav-tabs" id="nav-tabs">
-    <button class="nav-tab active" data-tab="overview">Overview</button>
-    <button class="nav-tab" data-tab="schema">Data Schema</button>
-    <button class="nav-tab" data-tab="agents">Agents</button>
-    <button class="nav-tab" data-tab="channels">Channels</button>
-    <button class="nav-tab" data-tab="timeline">Round-by-Round</button>
-    <button class="nav-tab" data-tab="tableview">Table View</button>
-    <button class="nav-tab" data-tab="search">Search</button>
-    </div>
-
 <div id="overview" class="tab-content active">
     <div class="panel">
         <h2>Dataset at a Glance</h2>
@@ -562,6 +551,13 @@ function initAll() {
         });
     });
 
+    renderOverview(allComms, agents, channels, uniqueDays);
+    renderSchema(allComms);
+    renderAgents(allComms, agents, uniqueDays);
+    renderChannels(allComms, channels, uniqueDays);
+    renderRoundBrowser(allComms, agents, channels);
+    renderTableView(allComms, agents, channels);
+    renderSearch(allComms, agents, channels);
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1071,7 +1067,7 @@ function renderSearch(allComms, agents, channels) {
                 <div class="msg-content">${content}</div>
                 ${thought ? `<div class="msg-thought">${thoughtText}</div>` : ''}
             </div>`;
-        }).join('') + (filtered.length > 200 ? `<p style="text-align:center;color:var(--text-muted);padding:18px 20px;">Showing first 200 of ${filtered.length} results</p>` : '');
+        }).join('') + (filtered.length > 200 ? `<p style="text-align:center;color:var(--text-muted);padding:20px;">Showing first 200 of ${filtered.length} results</p>` : '');
     }
 
     document.getElementById('search-btn').addEventListener('click', doSearch);
@@ -1093,10 +1089,6 @@ function escapeHtml(str) {
     if (!str) return '';
     return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-</script>
-</body>
-</html>
-
 </script>
 </body>
 </html>

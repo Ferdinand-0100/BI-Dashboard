@@ -34,7 +34,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadData() {
     try {
         console.log('Attempting to load data...');
-        if (location.protocol === 'file:') console.warn('Serve over http:// for fetch to work');
         const response = await fetch('MC1_final_00.json');
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
@@ -217,7 +216,7 @@ function buildNetwork() {
         }
 
         // Handle responding_to relationships
-        if (event.respondingTo !== undefined) {
+        if (event.respondingTo) {
             const originalEvent = processedData.events.find(e => e.id === event.respondingTo);
             if (originalEvent && originalEvent.agentId !== event.agentId) {
                 const linkKey = `${event.agentId}-${originalEvent.agentId}`;
@@ -243,6 +242,68 @@ function buildNetwork() {
         nodes: Array.from(nodes.values()),
         links: Array.from(linkMap.values())
     };
+}
+
+// Detect behavioral anomalies
+function detectAnomalies() {
+    // Calculate baseline behavior (first week)
+    const firstWeekEnd = new Date('2046-05-24T00:00:00');
+    const firstWeekEvents = processedData.events.filter(e => e.timestamp < firstWeekEnd);
+    
+    // Calculate average message frequency per agent
+    const baselineFrequency = {};
+    Object.keys(processedData.agents).forEach(agentId => {
+        const agentFirstWeekMessages = firstWeekEvents.filter(e => e.agentId === agentId);
+        baselineFrequency[agentId] = agentFirstWeekMessages.length / 7; // per day
+    });
+
+    // Detect anomalies day by day
+    const days = {};
+    processedData.events.forEach(event => {
+        const dateKey = event.timestamp.toISOString().split('T')[0];
+        if (!days[dateKey]) {
+            days[dateKey] = { date: dateKey, events: [], agentCounts: {} };
+        }
+        days[dateKey].events.push(event);
+        days[dateKey].agentCounts[event.agentId] = (days[dateKey].agentCounts[event.agentId] || 0) + 1;
+    });
+
+    // Flag anomalous days
+    Object.values(days).forEach(day => {
+        const dayDate = new Date(day.date);
+        if (dayDate < firstWeekEnd) return; // Skip baseline period
+
+        Object.keys(day.agentCounts).forEach(agentId => {
+            const count = day.agentCounts[agentId];
+            const baseline = baselineFrequency[agentId] || 0;
+            
+            // Anomaly if 2x baseline or specific keywords
+            if (count > baseline * 2 || count > 10) {
+                const dayEvents = day.events.filter(e => e.agentId === agentId);
+                const hasEmbargoContent = dayEvents.some(e => 
+                    e.content.toLowerCase().includes('embargo') ||
+                    e.content.toLowerCase().includes('civicloom') ||
+                    e.content.toLowerCase().includes('harborcrest')
+                );
+
+                if (hasEmbargoContent || count > baseline * 2) {
+                    processedData.anomalies.push({
+                        date: day.date,
+                        agentId: agentId,
+                        agentLabel: agentMetadata[agentId].label,
+                        count: count,
+                        baseline: baseline.toFixed(1),
+                        factor: (count / baseline).toFixed(1),
+                        hasEmbargoContent: hasEmbargoContent,
+                        events: dayEvents
+                    });
+                }
+            }
+        });
+    });
+
+    // Sort anomalies by date
+    processedData.anomalies.sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
 // Render all visualizations
@@ -846,68 +907,6 @@ function renderNetwork() {
     }
 }
 
-// Detect behavioral anomalies
-function detectAnomalies() {
-    // Calculate baseline behavior (first week)
-    const firstWeekEnd = new Date('2046-05-24T00:00:00');
-    const firstWeekEvents = processedData.events.filter(e => e.timestamp < firstWeekEnd);
-    
-    // Calculate average message frequency per agent
-    const baselineFrequency = {};
-    Object.keys(processedData.agents).forEach(agentId => {
-        const agentFirstWeekMessages = firstWeekEvents.filter(e => e.agentId === agentId);
-        baselineFrequency[agentId] = agentFirstWeekMessages.length / 7; // per day
-    });
-
-    // Detect anomalies day by day
-    const days = {};
-    processedData.events.forEach(event => {
-        const dateKey = event.timestamp.toISOString().split('T')[0];
-        if (!days[dateKey]) {
-            days[dateKey] = { date: dateKey, events: [], agentCounts: {} };
-        }
-        days[dateKey].events.push(event);
-        days[dateKey].agentCounts[event.agentId] = (days[dateKey].agentCounts[event.agentId] || 0) + 1;
-    });
-
-    // Flag anomalous days
-    Object.values(days).forEach(day => {
-        const dayDate = new Date(day.date);
-        if (dayDate < firstWeekEnd) return; // Skip baseline period
-
-        Object.keys(day.agentCounts).forEach(agentId => {
-            const count = day.agentCounts[agentId];
-            const baseline = baselineFrequency[agentId] || 0;
-            
-            // Anomaly if 2x baseline or specific keywords
-            if (count > baseline * 2 || count > 10) {
-                const dayEvents = day.events.filter(e => e.agentId === agentId);
-                const hasEmbargoContent = dayEvents.some(e => 
-                    e.content.toLowerCase().includes('embargo') ||
-                    e.content.toLowerCase().includes('civicloom') ||
-                    e.content.toLowerCase().includes('harborcrest')
-                );
-
-                if (hasEmbargoContent || count > baseline * 2) {
-                    processedData.anomalies.push({
-                        date: day.date,
-                        agentId: agentId,
-                        agentLabel: agentMetadata[agentId].label,
-                        count: count,
-                        baseline: baseline.toFixed(1),
-                        factor: (count / baseline).toFixed(1),
-                        hasEmbargoContent: hasEmbargoContent,
-                        events: dayEvents
-                    });
-                }
-            }
-        });
-    });
-
-    // Sort anomalies by date
-    processedData.anomalies.sort((a, b) => new Date(a.date) - new Date(b.date));
-}
-
 // Render Behavior Analysis
 function renderBehaviorAnalysis() {
     // Normal behavior chart
@@ -1106,7 +1105,7 @@ function renderConclusion() {
                 <strong>the evidence strongly suggests the embargo breach was a systemic failure rather than deliberate leak.</strong>
             </p>
             <p style="font-size: 1.1em; line-height: 1.8; margin-top: 15px;">
-                The AI agent system experienced a cascading system failure under the combined pressure of:
+                The AI agent system experienced a cascading failure under the combined pressure of:
             </p>
             <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
                 <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>
@@ -1177,4 +1176,3 @@ function renderConclusion() {
         `;
     }
 }
-

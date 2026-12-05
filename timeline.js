@@ -30,12 +30,19 @@ function renderTimeline() {
     // Add filter event listeners
     filterContainer.querySelectorAll('.filter-btn').forEach(button => {
         button.addEventListener('click', () => {
-            filterTimeline(button.dataset.agent);
+            const agentId = button.dataset.agent;
+
+            // Synchronize with cross-filter
+            if (typeof setCrossFilter === 'function') {
+                setCrossFilter(agentId === 'all' ? null : agentId);
+            } else {
+                filterTimeline(agentId);
+            }
         });
     });
 
-    // Render all timeline events
-    filterTimeline('all');
+    // Restore current filter
+    filterTimeline(selectedAgentId || 'all');
 }
 
 // ============================================

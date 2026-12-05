@@ -429,6 +429,17 @@
             box-shadow: 0 4px 15px rgba(255,182,193,0.3);
             color: #333333;
         }
+        /* Cross-filter highlight for Overview agent table */
+        #agent-tbody tr.cross-filter-active td {
+            background-color: #ffe4ef !important;
+            border-top: 2px solid #ff69b4;
+            border-bottom: 2px solid #ff69b4;
+        }
+
+        #agent-tbody tr.cross-filter-active td:first-child {
+            border-left: 4px solid #ff69b4;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>

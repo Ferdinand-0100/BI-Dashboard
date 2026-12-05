@@ -12,8 +12,11 @@ function renderOverview() {
     const tbody = document.getElementById('agent-tbody');
     tbody.innerHTML = '';
 
-    Object.values(processedData.agents).forEach(agent => {
+    Object.entries(processedData.agents).forEach(([agentId, agent]) => {
         const row = tbody.insertRow();
+
+        // Agent identifier for cross-filtering
+        row.setAttribute('data-agent', agentId);
 
         row.innerHTML = `
             <td>
@@ -73,6 +76,11 @@ function renderOverview() {
 
     // Render communication volume chart
     renderVolumeChart();
+
+    // Restore selected agent highlight if a filter is active
+    if (typeof selectedAgentId !== 'undefined' && selectedAgentId) {
+        setCrossFilter(selectedAgentId);
+    }
 }
 
 // ============================================

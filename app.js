@@ -1,3 +1,31 @@
+
+// GLOBAL CROSS-FILTER STATE
+let selectedAgentId = null;
+let networkRendered = false;
+// Mengatur filter antarvisualisasi
+function setCrossFilter(agentId) {
+    selectedAgentId = agentId;
+
+    // Filter Timeline
+    if (typeof filterTimeline === 'function') {
+        filterTimeline(agentId || 'all');
+    }
+
+    // Highlight baris agen di Overview
+    document.querySelectorAll('#agent-tbody tr').forEach(row => {
+        const isSelected = agentId &&
+            row.getAttribute('data-agent') === agentId;
+
+        row.classList.toggle('cross-filter-active', !!isSelected);
+    });
+}
+
+// Menghapus filter
+function clearCrossFilter() {
+    setCrossFilter(null);
+}
+
+// INITIALIZATION
 document.addEventListener('DOMContentLoaded', async () => {
     await loadData();
     processAllData();
@@ -22,7 +50,7 @@ function renderAllVisualizations() {
     });
 }
 
-
+// TAB NAVIGATION
 function showTab(tabName) {
     document.querySelectorAll('.tab-content').forEach(tab => {
         tab.classList.remove('active');
@@ -33,10 +61,14 @@ function showTab(tabName) {
     });
 
     document.getElementById(tabName).classList.add('active');
-    event.target.classList.add('active');
 
-    // Render network lazily once the container is visible
-    if (tabName === 'network') {
+    if (typeof event !== 'undefined' && event.currentTarget) {
+        event.currentTarget.classList.add('active');
+    }
+
+    // Render Network only once
+    if (tabName === 'network' && !networkRendered) {
         renderNetwork();
+        networkRendered = true;
     }
 }

@@ -25,54 +25,74 @@ const agentMetadata = {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    await loadData();
-    processAllData();
-    renderAllVisualizations();
+    await initializeDashboard();
 });
+
+// Initialize dashboard
+async function initializeDashboard() {
+    const errorContainer = document.getElementById('data-load-error');
+    const errorMessage = document.getElementById('data-load-error-message');
+    const retryButton = document.getElementById('data-load-retry');
+
+    try {
+        if (errorContainer) {
+            errorContainer.hidden = true;
+        }
+        if (retryButton) {
+            retryButton.disabled = true;
+            retryButton.textContent = 'Loading...';
+        }
+        await loadData();
+        processAllData();
+        renderAllVisualizations();
+
+    } catch (error) {
+        console.error('Dashboard initialization failed:', error);
+
+        if (errorContainer && errorMessage) {
+            errorMessage.textContent = error.message;
+            errorContainer.hidden = false;
+        } else {
+            console.error('Data loading error elements were not found.');
+        }
+
+    } finally {
+        if (retryButton) {
+            retryButton.disabled = false;
+            retryButton.textContent = 'Retry';
+        }
+    }
+}
 
 // Load JSON data
 async function loadData() {
-    try {
-        console.log('Attempting to load data...');
-        const response = await fetch('MC1_final_00.json');
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        rawData = await response.json();
-        console.log('Data loaded successfully. Rounds:', rawData.rounds ? rawData.rounds.length : 0);
-    } catch (error) {
-        console.error('Error loading data:', error);
-        document.body.innerHTML += `
-            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
-                        background: white; padding: 30px; border: 3px solid #ff69b4; border-radius: 10px;
-                        box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 500px; z-index: 10000;">
-                <h2 style="color: #dc143c; margin-bottom: 15px;">Data Loading Error</h2>
-                <p style="color: #333; margin-bottom: 10px;">Failed to load MC1_final_00.json</p>
-                <p style="color: #666; font-size: 0.9em;">Error: ${error.message}</p>
-                <p style="color: #666; font-size: 0.9em; margin-top: 15px;">
-                    Make sure you are accessing this page via a web server (e.g., http://localhost:8000) 
-                    and that MC1_final_00.json is in the same directory.
-                </p>
-            </div>
-        `;
+    console.log('Attempting to load data...');
+    const response = await fetch('MC1_final_00.json');
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
     }
+    const data = await response.json();
+    if (!data || !Array.isArray(data.rounds)) {
+        throw new Error('Invalid dataset format. No rounds found.');
+    }
+    rawData = data;
+    console.log('Data loaded successfully. Rounds:', rawData.rounds.length);
 }
+
+// Retry data loading
+document.addEventListener('DOMContentLoaded', () => {
+    const retryButton = document.getElementById('data-load-retry');
+
+    if (retryButton) {
+        retryButton.addEventListener('click', initializeDashboard);
+    }
+});
 
 // Process all data
 function processAllData() {
     if (!rawData || !rawData.rounds) {
-        console.error('No data to process. rawData:', rawData);
-        document.body.innerHTML += `
-            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
-                        background: white; padding: 30px; border: 3px solid #ff69b4; border-radius: 10px;
-                        box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 500px; z-index: 10000;">
-                <h2 style="color: #dc143c;">Data Processing Error</h2>
-                <p style="color: #333;">No rounds found in data.</p>
-            </div>
-        `;
-        return;
+        throw new Error('No data to process. No rounds found in dataset.');
     }
-    
     console.log('Starting data processing. Total rounds:', rawData.rounds.length);
 
     // Process each round

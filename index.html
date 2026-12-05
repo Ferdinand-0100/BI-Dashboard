@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,6 +7,7 @@
     <title>TenantThread Embargo Breach Investigation</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -390,6 +392,42 @@
             color: #ff69b4;
         }
 
+        .export-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .export-button {
+            padding: 12px 22px;
+            border: 2px solid #ff69b4;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .export-button.pdf {
+            background: #ff69b4;
+            color: #ffffff;
+        }
+
+        .export-button.csv {
+            background: #ffffff;
+            color: #ff69b4;
+        }
+
+        .export-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255,105,180,0.25);
+        }
+
+        .export-button:active {
+            transform: translateY(0);
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
@@ -465,7 +503,7 @@
             box-shadow: 0 4px 15px rgba(255,182,193,0.3);
             color: #333333;
         }
-        /* Cross-filter highlight for Overview agent table */
+
         #agent-tbody tr.cross-filter-active td {
             background-color: #ffe4ef !important;
             border-top: 2px solid #ff69b4;
@@ -643,6 +681,17 @@
             <h2>Recommendations</h2>
             <div id="recommendations"></div>
         </div>
+
+        <div class="panel">
+            <h2>Export Investigation Findings</h2>
+            <p style="margin-bottom: 15px; line-height: 1.6;">
+                Download the investigation findings, evidence summary, recommendations, and detected anomalies for offline review.
+            </p>
+            <div class="export-actions">
+                <button type="button" class="export-button pdf" onclick="exportFindingsPDF()">Download Findings as PDF</button>
+                <button type="button" class="export-button csv" onclick="exportFindingsCSV()">Download Findings as CSV</button>
+            </div>
+        </div>
     </div>
 
     <div class="tooltip" id="tooltip"></div>
@@ -652,6 +701,7 @@
     <script src="timeline.js"></script>
     <script src="network.js"></script>
     <script src="behavior.js"></script>
+    <script src="export.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

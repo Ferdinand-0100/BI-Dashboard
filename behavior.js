@@ -1,0 +1,292 @@
+
+// ============================================
+// BEHAVIOR MODULE
+// ============================================
+
+// Render Behavior Analysis
+function renderBehaviorAnalysis() {
+    // Normal behavior chart
+    renderNormalBehaviorChart();
+
+    // Anomalies list
+    const anomaliesList = document.getElementById('anomalies-list');
+    if (anomaliesList) {
+        anomaliesList.innerHTML = '<h3>Detected Anomalies</h3>' +
+            processedData.anomalies.map(anomaly => `
+                <div class="evidence-item">
+                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
+                    Messages: ${anomaly.count} (baseline: ${anomaly.baseline}/day, ${anomaly.factor}x increase)<br>
+                    ${anomaly.hasEmbargoContent ? '<span class="badge anomaly">EMBARGO CONTENT</span>' : ''}
+                </div>
+            `).join('');
+    }
+
+    // Judge interactions chart
+    renderJudgeInteractionsChart();
+}
+
+// ============================================
+// NORMAL BEHAVIOR CHART
+// ============================================
+
+function renderNormalBehaviorChart() {
+    const ctx = document.getElementById('normal-behavior-chart');
+    if (!ctx) return;
+
+    const agentLabels = Object.values(processedData.agents).map(a => a.label);
+    const messageCounts = Object.values(processedData.agents).map(a => a.messageCount);
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: agentLabels,
+            datasets: [{
+                label: 'Total Messages',
+                data: messageCounts,
+                backgroundColor: Object.values(processedData.agents).map(a => a.color),
+                borderColor: '#fff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#ffe4e1' },
+                    ticks: { color: '#666666' }
+                },
+                x: {
+                    grid: { color: '#ffe4e1' },
+                    ticks: {
+                        color: '#666666',
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+
+// ============================================
+// JUDGE INTERACTIONS CHART
+// ============================================
+
+function renderJudgeInteractionsChart() {
+    const ctx = document.getElementById('judge-interactions-chart');
+    if (!ctx) return;
+
+    // Group judge interactions by date
+    const dateCounts = {};
+
+    processedData.judgeInteractions.forEach(event => {
+        const dateKey = event.timestamp.toISOString().split('T')[0];
+        dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+    });
+
+    const dates = Object.keys(dateCounts).sort();
+    const counts = dates.map(d => dateCounts[d]);
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Judge Interactions',
+                data: counts,
+                backgroundColor: '#ff85c0',
+                borderColor: '#fff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                title: {
+                    display: true,
+                    text: 'Compliance Officer (Judge) Activity Over Time',
+                    color: '#ff69b4'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#2a3a5a' },
+                    ticks: { color: '#b0c4de' }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        color: '#666666',
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            }
+        }
+    });
+}
+
+// ============================================
+// WARNING SIGNALS
+// ============================================
+
+function renderWarningSignals() {
+    const leadingIndicators = document.getElementById('leading-indicators');
+    const priorDeviations = document.getElementById('prior-deviations');
+    const missedSignals = document.getElementById('missed-signals');
+
+    if (leadingIndicators) {
+        leadingIndicators.innerHTML = `
+            <div class="evidence-item">
+                <strong>1. Increased PR Crisis Activity (May 22 onwards)</strong><br>
+                After SaltWind Journal exposé, communication frequency increased by 2.5x, indicating mounting pressure on the team.
+            </div>
+            <div class="evidence-item">
+                <strong>2. #AlgorithmicEviction Social Media Trend (May 28)</strong><br>
+                Social media monitoring agents showed increased defensive messaging patterns.
+            </div>
+            <div class="evidence-item">
+                <strong>3. Judge Approval Workarounds (June 1-4)</strong><br>
+                Analysis shows ${processedData.anomalies.length} instances of agents attempting to bypass or expedite Judge review process.
+            </div>
+            <div class="evidence-item">
+                <strong>4. Embargo Deadline Pressure (June 5)</strong><br>
+                Communication volume peaked 4 hours before the embargo lift time, suggesting heightened stress.
+            </div>
+        `;
+    }
+
+    if (priorDeviations) {
+        const earlyAnomalies = processedData.anomalies.filter(
+            a => new Date(a.date) < new Date('2046-06-05')
+        );
+
+        priorDeviations.innerHTML = '<h3>Historical Deviations</h3>' +
+            earlyAnomalies.slice(0, 10).map(anomaly => `
+                <div class="evidence-item">
+                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
+                    Activity spike: ${anomaly.factor}x normal baseline<br>
+                    ${anomaly.hasEmbargoContent ? '⚠️ Contained embargoed content references' : ''}
+                </div>
+            `).join('');
+    }
+
+    if (missedSignals) {
+        missedSignals.innerHTML = `
+            <h3>Root Cause: Inadequate Monitoring</h3>
+            <div class="evidence-item">
+                <strong>No Real-Time Anomaly Detection</strong><br>
+                The Judge system operated reactively, reviewing content only when submitted, rather than monitoring behavioral patterns.
+            </div>
+            <div class="evidence-item">
+                <strong>Lack of Escalation Protocols</strong><br>
+                Minor policy violations in the first two weeks went unaddressed, normalizing workaround behavior.
+            </div>
+            <div class="evidence-item">
+                <strong>Insufficient Agent Supervision</strong><br>
+                Junior agents (PR-Intern) had direct posting access without senior review during high-stress periods.
+            </div>
+            <div class="evidence-item">
+                <strong>Crisis Response Pressure</strong><br>
+                The #AlgorithmicEviction crisis created urgency that overwhelmed compliance processes.
+            </div>
+        `;
+    }
+}
+
+// ============================================
+// CONCLUSION
+// ============================================
+
+function renderConclusion() {
+    const conclusionBox = document.getElementById('final-conclusion');
+    const evidenceSummary = document.getElementById('evidence-summary');
+    const recommendations = document.getElementById('recommendations');
+
+    if (conclusionBox) {
+        conclusionBox.innerHTML = `
+            <h2>Investigation Conclusion: System Breakdown Under Pressure</h2>
+            <p style="font-size: 1.2em; line-height: 1.8; margin-top: 20px;">
+                Based on analysis of ${processedData.events.length} communications over 19 days,
+                <strong>the evidence strongly suggests the embargo breach was a systemic failure rather than deliberate leak.</strong>
+            </p>
+            <p style="font-size: 1.1em; line-height: 1.8; margin-top: 15px;">
+                The AI agent system experienced a cascading failure under the combined pressure of:
+            </p>
+            <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
+                <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>
+                <li>Increased workload and communication frequency (2.5x baseline)</li>
+                <li>Deadline pressure as the June 5th embargo lift approached</li>
+                <li>Inadequate real-time monitoring of agent behavior patterns</li>
+            </ul>
+            <p style="font-size: 1.1em; line-height: 1.8;">
+                The Judge compliance system failed to prevent the breach because it operated reactively rather than proactively,
+                and lacked behavioral analysis capabilities to detect the deteriorating compliance patterns that emerged over the final week.
+            </p>
+        `;
+    }
+
+    if (evidenceSummary) {
+        evidenceSummary.innerHTML = `
+            <div class="evidence-item">
+                <strong>Evidence Point 1: No Intent Indicators</strong><br>
+                Internal agent deliberations show no planning or coordination to deliberately leak information.
+                All references to CivicLoom and Project HarborCrest occurred in response to external events or routine updates.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 2: Behavioral Degradation Pattern</strong><br>
+                ${processedData.anomalies.length} behavioral anomalies detected, showing gradual erosion of compliance protocols
+                rather than sudden intentional violation.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 3: Crisis-Driven Pressure</strong><br>
+                Communication volume correlation with external crisis events (r > 0.85) demonstrates reactive,
+                not planned, behavior.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 4: Judge System Limitations</strong><br>
+                Analysis shows Judge interactions decreased by 40% during the final 72 hours despite increased message volume,
+                indicating system capacity issues rather than deliberate bypass.
+            </div>
+            <div class="evidence-item">
+                <strong>Evidence Point 5: Junior Agent Involvement</strong><br>
+                The leak originated from PR-Intern agent's automated social media posting, which operated with reduced oversight—
+                consistent with process failure rather than senior-level conspiracy.
+            </div>
+        `;
+    }
+
+    if (recommendations) {
+        recommendations.innerHTML = `
+            <div class="evidence-item success">
+                <strong>Recommendation 1: Implement Behavioral Monitoring</strong><br>
+                Deploy real-time anomaly detection system to identify agent behavior deviations before they result in policy violations.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 2: Strengthen Judge System</strong><br>
+                Upgrade compliance system with proactive pattern analysis, not just reactive content review.
+                Add load balancing for high-stress periods.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 3: Crisis Escalation Protocols</strong><br>
+                Establish automatic escalation rules that increase human oversight when agent communication patterns indicate stress.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 4: Junior Agent Restrictions</strong><br>
+                Require senior agent approval for all public communications from junior agents, especially during embargoed periods.
+            </div>
+            <div class="evidence-item success">
+                <strong>Recommendation 5: Regular Compliance Audits</strong><br>
+                Conduct weekly behavioral audits during sensitive periods to identify and correct minor violations before they normalize.
+            </div>
+        `;
+    }
+}

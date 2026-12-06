@@ -210,7 +210,6 @@ function renderConclusion() {
     const conclusionBox = document.getElementById('final-conclusion');
     const evidenceSummary = document.getElementById('evidence-summary');
     const recommendations = document.getElementById('recommendations');
-
     if (conclusionBox) {
         conclusionBox.innerHTML = `
             <h2>Investigation Conclusion: System Breakdown Under Pressure</h2>
@@ -248,8 +247,8 @@ function renderConclusion() {
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 3: Crisis-Driven Pressure</strong><br>
-                Communication volume correlation with external crisis events (r > 0.85) demonstrates reactive,
-                not planned, behavior.
+                Communication volume surged in direct temporal alignment with external crisis events
+                (SaltWind exposé May 22, #AlgorithmicEviction trending May 28), demonstrating reactive rather than planned behavior.
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 4: Judge System Limitations</strong><br>
@@ -289,4 +288,96 @@ function renderConclusion() {
             </div>
         `;
     }
+
+    renderLimitations();
+}
+
+// ============================================
+// LIMITATIONS & UNCERTAINTY
+// ============================================
+
+function renderLimitations() {
+    const el = document.getElementById('limitations-uncertainty');
+    if (!el) return;
+
+    // Compute real Judge drop: first-week rate vs final-72h rate
+    const finalThreeDaysStart = new Date('2046-06-02T00:00:00');
+    const firstWeekEnd = new Date('2046-05-24T00:00:00');
+
+    const firstWeekJudge = processedData.judgeInteractions.filter(e => e.timestamp < firstWeekEnd).length;
+    const finalJudge = processedData.judgeInteractions.filter(e => e.timestamp >= finalThreeDaysStart).length;
+
+    const firstWeekRate = (firstWeekJudge / 7).toFixed(1);
+    const finalRate = (finalJudge / 3).toFixed(1);
+    const judgeDropPct = firstWeekJudge > 0
+        ? Math.round((1 - (finalJudge / 3) / (firstWeekJudge / 7)) * 100)
+        : null;
+    const judgeDropStr = judgeDropPct !== null
+        ? `${judgeDropPct}% drop (${firstWeekRate}/day baseline → ${finalRate}/day final 72 h)`
+        : 'insufficient data';
+
+    el.innerHTML = `
+        <p style="color:#666;line-height:1.7;margin-bottom:20px;">
+            All findings are derived from automated analysis of the available 19-day communication log.
+            The following methodological constraints should be considered when weighing the conclusions.
+        </p>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">Anomaly Detection Threshold Is Arbitrary</strong><br>
+            The 2× baseline multiplier used to flag anomalous days is a heuristic, not a statistically
+            derived threshold. Using a 1.5× cutoff would increase detected anomalies; using 3× would reduce
+            them. The count of <strong>${processedData.anomalies.length} anomalies</strong> should be treated
+            as an order-of-magnitude indicator, not a precise figure.
+        </div>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">Keyword Matching Is Not Semantic Understanding</strong><br>
+            Embargo-related terms (CivicLoom, HarborCrest, merger, embargo) are detected by simple
+            case-insensitive string matching. This cannot distinguish between an agent knowingly referencing
+            embargoed content and one mentioning it in a clearly permissible context (e.g., confirming the
+            embargo is still in force). False positives in keyword counts are likely.
+        </div>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">Baseline Period May Not Represent "Normal"</strong><br>
+            The first seven days (May 17–23) are used as the behavioral baseline. If the agents were already
+            operating under abnormal conditions at the start of the dataset — for example, if the SaltWind
+            exposé had been anticipated — this baseline underestimates normal activity and inflates anomaly counts.
+        </div>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">Judge Interaction Drop Is a Proxy Measure</strong><br>
+            The analysis detects a <strong>${judgeDropStr}</strong> in Judge compliance interactions during
+            the final 72 hours. This figure counts messages that mention "judge", originate from the judge
+            agent, or use the judge_review channel — a proxy. It does not confirm that compliance reviews
+            were actually skipped, only that communication referencing the Judge declined.
+        </div>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">No Ground Truth for Intent</strong><br>
+            The verdict (systemic failure vs. deliberate leak) cannot be fully verified because there is no
+            external record of agent intent. Internal deliberation fields represent agent-reported reasoning,
+            which could in principle be misleading. The absence of conspiracy indicators is evidence against
+            deliberate action, not proof of its absence.
+        </div>
+
+        <div class="evidence-item" style="border-left-color:#e67e22;background:rgba(230,126,34,0.07);">
+            <strong style="color:#e67e22;">No Coverage of External Channels</strong><br>
+            The dataset covers only the internal multi-agent communication system. If the leak involved
+            an out-of-band channel (direct human contact, personal devices, unofficial accounts), it would
+            not appear in this data at all. The analysis can only speak to what the logs contain.
+        </div>
+
+        <div style="margin-top:20px;padding:16px;background:rgba(255,105,180,0.08);border-radius:6px;border:1px solid #ffb3d9;">
+            <strong style="color:#ff69b4;">Overall Confidence in Verdict</strong><br>
+            <span style="color:#555;line-height:1.7;">
+                The systemic-failure conclusion is supported by multiple independent lines of evidence
+                (behavioral pattern, internal deliberations, network analysis, Judge activity trend).
+                Confidence is <strong>high</strong> that the breach was not a coordinated, senior-level
+                deliberate act. Confidence is <strong>moderate</strong> on whether a single junior agent
+                acted with any degree of individual intent — automated posting behavior and stress-induced
+                error are observationally similar in this dataset.
+            </span>
+        </div>
+    `;
 }

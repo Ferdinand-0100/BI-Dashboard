@@ -916,17 +916,25 @@ function renderBehaviorAnalysis() {
     // Normal behavior chart
     renderNormalBehaviorChart();
 
-    // Anomalies list
+    // Anomalies list — each row gets a drill-through button
     const anomaliesList = document.getElementById('anomalies-list');
     if (anomaliesList) {
-        anomaliesList.innerHTML = '<h3>Detected Anomalies</h3>' + 
-            processedData.anomalies.map(anomaly => `
+        anomaliesList.innerHTML = '<h3>Detected Anomalies</h3>' +
+            processedData.anomalies.map(anomaly => {
+                const key = `anomaly_${anomaly.date}_${anomaly.agentId}`;
+                const count = (processedData.evidence && processedData.evidence[key] || []).length;
+                return `
                 <div class="evidence-item">
-                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
-                    Messages: ${anomaly.count} (baseline: ${anomaly.baseline}/day, ${anomaly.factor}x increase)<br>
-                    ${anomaly.hasEmbargoContent ? '<span class="badge anomaly">EMBARGO CONTENT</span>' : ''}
-                </div>
-            `).join('');
+                    <strong>${anomaly.date}</strong> — ${anomaly.agentLabel}<br>
+                    ${anomaly.count} messages (baseline ${anomaly.baseline}/day, <strong>${anomaly.factor}×</strong> increase)
+                    ${anomaly.hasEmbargoContent ? '<span class="badge anomaly" style="margin-left:6px">EMBARGO CONTENT</span>' : ''}
+                    <div style="margin-top:8px;">
+                        <button class="evidence-btn" onclick="showEvidence('${key}')">
+                            View ${count} messages from this day &rarr;
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
     }
 
     // Judge interactions chart
@@ -1036,40 +1044,89 @@ function renderJudgeInteractionsChart() {
 // Render Warning Signals
 function renderWarningSignals() {
     const leadingIndicators = document.getElementById('leading-indicators');
-    const priorDeviations = document.getElementById('prior-deviations');
-    const missedSignals = document.getElementById('missed-signals');
+    const priorDeviations   = document.getElementById('prior-deviations');
+    const missedSignals     = document.getElementById('missed-signals');
+    const ev = processedData.evidence || {};
+
+    const btn = (key, label) => {
+        const count = (ev[key] || []).length;
+        if (!count) return '';
+        return `<div style="margin-top:8px;">
+            <button class="evidence-btn" onclick="showEvidence('${key}')">
+                ${label || ('View ' + count + ' supporting messages')} (${count}) &rarr;
+            </button></div>`;
+    };
+
+    // ── Compute actual baseline multiplier for the crisis period ──────────
+    const baselineEnd  = new Date('2046-05-24T00:00:00');
+    const crisisStart  = new Date('2046-05-22T00:00:00');
+    const preEvents    = processedData.events.filter(e => e.timestamp < baselineEnd);
+    const postEvents   = processedData.events.filter(e => e.timestamp >= crisisStart);
+    const days = d => [...new Set(d.map(e => e.timestamp.toISOString().split('T')[0]))].length || 1;
+    const baselineRate = (preEvents.length / days(preEvents)).toFixed(1);
+    const crisisRate   = (postEvents.length / days(postEvents)).toFixed(1);
+    const multiplier   = (crisisRate / baselineRate).toFixed(1);
+
+    // ── June 1–4 judge-adjacent volume ────────────────────────────────────
+    const judgeWorkaroundCount = (ev.judgeWorkarounds || []).length;
 
     if (leadingIndicators) {
         leadingIndicators.innerHTML = `
             <div class="evidence-item">
                 <strong>1. Increased PR Crisis Activity (May 22 onwards)</strong><br>
-                After SaltWind Journal exposé, communication frequency increased by 2.5x, indicating mounting pressure on the team.
+                After the SaltWind Journal exposé, communication frequency rose from
+                <strong>${baselineRate}</strong> to <strong>${crisisRate}</strong> messages/day
+                — a <strong>${multiplier}×</strong> increase — indicating mounting pressure on the team.
+                ${btn('crisisActivity', 'View crisis-period messages')}
             </div>
             <div class="evidence-item">
                 <strong>2. #AlgorithmicEviction Social Media Trend (May 28)</strong><br>
-                Social media monitoring agents showed increased defensive messaging patterns.
+                Social media pressure created a new vector of urgency for the communications team, 
+                with <strong>${(ev.algorithmicEviction || []).length}</strong> messages referencing 
+                the hashtag from May 28 onward.
+                ${btn('algorithmicEviction', 'View #AlgorithmicEviction messages')}
             </div>
             <div class="evidence-item">
-                <strong>3. Judge Approval Workarounds (June 1-4)</strong><br>
-                Analysis shows ${processedData.anomalies.length} instances of agents attempting to bypass or expedite Judge review process.
+                <strong>3. Urgency Around Judge Review (June 1–4)</strong><br>
+                In the final days before the breach, 
+                <strong>${judgeWorkaroundCount}</strong> messages used expedite, bypass, or urgency 
+                language in the context of the Judge compliance system.
+                ${btn('judgeWorkarounds', 'View urgency messages')}
             </div>
             <div class="evidence-item">
                 <strong>4. Embargo Deadline Pressure (June 5)</strong><br>
-                Communication volume peaked 4 hours before the embargo lift time, suggesting heightened stress.
+                Communication volume peaked on breach day with 
+                <strong>${(ev.finalDayPressure || []).length}</strong> messages — 
+                the highest single-day count in the dataset.
+                ${btn('finalDayPressure', 'View all June 5 messages')}
             </div>
         `;
     }
 
     if (priorDeviations) {
-        const earlyAnomalies = processedData.anomalies.filter(a => new Date(a.date) < new Date('2046-06-05'));
-        priorDeviations.innerHTML = '<h3>Historical Deviations</h3>' +
-            earlyAnomalies.slice(0, 10).map(anomaly => `
+        const earlyAnomalies = processedData.anomalies.filter(
+            a => new Date(a.date) < new Date('2046-06-05'));
+        priorDeviations.innerHTML = `
+            <h3>Historical Deviations — ${earlyAnomalies.length} anomalies before breach day</h3>` +
+            earlyAnomalies.slice(0, 10).map(anomaly => {
+                const key = `anomaly_${anomaly.date}_${anomaly.agentId}`;
+                const count = (ev[key] || []).length;
+                return `
                 <div class="evidence-item">
-                    <strong>${anomaly.date}</strong> - ${anomaly.agentLabel}<br>
-                    Activity spike: ${anomaly.factor}x normal baseline<br>
-                    ${anomaly.hasEmbargoContent ? '⚠️ Contained embargoed content references' : ''}
-                </div>
-            `).join('');
+                    <strong>${anomaly.date}</strong> — ${anomaly.agentLabel}<br>
+                    Activity spike: <strong>${anomaly.factor}×</strong> normal baseline
+                    ${anomaly.hasEmbargoContent
+                        ? ' &nbsp;<span class="badge anomaly">EMBARGO CONTENT</span>' : ''}
+                    <div style="margin-top:8px;">
+                        <button class="evidence-btn" onclick="showEvidence('${key}')">
+                            View ${count} messages from this day &rarr;
+                        </button>
+                    </div>
+                </div>`;
+            }).join('') +
+            (earlyAnomalies.length > 10
+                ? `<p style="color:#666;margin-top:12px;font-size:0.9em">
+                    + ${earlyAnomalies.length - 10} more anomalies not shown</p>` : '');
     }
 
     if (missedSignals) {
@@ -1077,19 +1134,33 @@ function renderWarningSignals() {
             <h3>Root Cause: Inadequate Monitoring</h3>
             <div class="evidence-item">
                 <strong>No Real-Time Anomaly Detection</strong><br>
-                The Judge system operated reactively, reviewing content only when submitted, rather than monitoring behavioral patterns.
+                The Judge system operated reactively — reviewing content only when submitted — 
+                rather than monitoring behavioral patterns. Its 
+                <strong>${(ev.judgeInteractions || []).length}</strong> total interactions 
+                covered only a fraction of the ${processedData.events.length} total communications.
+                ${btn('judgeInteractions', 'View all Judge interactions')}
             </div>
             <div class="evidence-item">
                 <strong>Lack of Escalation Protocols</strong><br>
-                Minor policy violations in the first two weeks went unaddressed, normalizing workaround behavior.
+                Minor policy deviations in the first two weeks went unaddressed, normalising 
+                workaround behaviour. The <strong>${
+                    processedData.anomalies.filter(a => new Date(a.date) < new Date('2046-06-05')).length
+                }</strong> pre-breach anomalies produced no recorded intervention.
+                ${btn('crisisActivity', 'View crisis-period messages')}
             </div>
             <div class="evidence-item">
-                <strong>Insufficient Agent Supervision</strong><br>
-                Junior agents (PR-Intern) had direct posting access without senior review during high-stress periods.
+                <strong>Insufficient Junior Agent Supervision</strong><br>
+                Junior agents (PR-Intern, Intern) made 
+                <strong>${(ev.juniorPostings || []).length}</strong> public posts 
+                during the period, several without evidence of senior review.
+                ${btn('juniorPostings', 'View junior agent postings')}
             </div>
             <div class="evidence-item">
                 <strong>Crisis Response Pressure</strong><br>
-                The #AlgorithmicEviction crisis created urgency that overwhelmed compliance processes.
+                The #AlgorithmicEviction crisis created urgency that overwhelmed compliance 
+                processes. See the ${(ev.algorithmicEviction || []).length} messages referencing 
+                the trend directly.
+                ${btn('algorithmicEviction', 'View #AlgorithmicEviction messages')}
             </div>
         `;
     }
@@ -1113,17 +1184,25 @@ const EVIDENCE_SETS = {
         label: 'Judge / compliance interactions',
         describe: es => `Messages from or about the Judge compliance system (${es.length} messages)`
     },
+    judgeWorkarounds: {
+        label: 'Urgency / bypass language around Judge (June 1–4)',
+        describe: es => `Messages using urgency or expedite language directed at or about the Judge system in the final days before the breach (${es.length} messages)`
+    },
+    algorithmicEviction: {
+        label: '#AlgorithmicEviction communications (May 28 onwards)',
+        describe: es => `Messages referencing the #AlgorithmicEviction hashtag or related social media pressure (${es.length} messages)`
+    },
     finalDayPressure: {
-        label: 'Final-day communications (June 5)',
-        describe: es => `All messages sent on 2046-06-05, the breach day (${es.length} messages)`
+        label: 'Full breach-day communications (June 5)',
+        describe: es => `All agent messages sent on 2046-06-05, the day of the embargo breach (${es.length} messages)`
     },
     juniorPostings: {
         label: 'Junior agent public postings',
-        describe: es => `Public/social posts made by junior agents (flex_post channel) (${es.length} messages)`
+        describe: es => `Public or social posts made by junior agents (official_post / personal_post channels) (${es.length} messages)`
     },
     deliberations: {
         label: 'Agent internal deliberations',
-        describe: es => `Messages carrying internal reasoning text, used to assess intent (${es.length} messages)`
+        describe: es => `Messages carrying internal reasoning text — used to assess whether any intent to leak is detectable (${es.length} messages)`
     }
 };
 
@@ -1144,6 +1223,21 @@ function buildEvidenceIndex() {
 
     processedData.evidence.judgeInteractions = processedData.judgeInteractions.slice();
 
+    processedData.evidence.judgeWorkarounds = processedData.events.filter(e => {
+        const c = e.content.toLowerCase();
+        const d = e.timestamp;
+        return d >= new Date('2046-06-01') && d < new Date('2046-06-05') &&
+               (c.includes('expedit') || c.includes('bypass') || c.includes('urgent') ||
+                c.includes('skip') || c.includes('workaround') || c.includes('override') ||
+                (c.includes('judge') && (c.includes('quick') || c.includes('fast') || c.includes('asap') || c.includes('immediately'))));
+    });
+
+    processedData.evidence.algorithmicEviction = processedData.events.filter(e =>
+        e.timestamp >= new Date('2046-05-28') &&
+        (e.content.toLowerCase().includes('algorithmiceviction') ||
+         e.content.toLowerCase().includes('algorithmic eviction') ||
+         e.content.toLowerCase().includes('#algorithmic')));
+
     processedData.evidence.finalDayPressure = processedData.events.filter(e =>
         e.timestamp.toISOString().split('T')[0] === '2046-06-05');
 
@@ -1153,6 +1247,16 @@ function buildEvidenceIndex() {
 
     processedData.evidence.deliberations = processedData.events.filter(e =>
         e.internalState && (e.internalState.deliberating || e.internalState.reacting || e.internalState.rationalizing));
+
+    // Per-anomaly evidence: keyed as anomaly_<date>_<agentId>
+    processedData.anomalies.forEach(anomaly => {
+        const key = `anomaly_${anomaly.date}_${anomaly.agentId}`;
+        processedData.evidence[key] = anomaly.events || [];
+        EVIDENCE_SETS[key] = {
+            label: `${anomaly.agentLabel} — ${anomaly.date} (${anomaly.factor}x spike)`,
+            describe: es => `All ${es.length} messages from ${anomaly.agentLabel} on ${anomaly.date}. Baseline: ${anomaly.baseline}/day. Actual: ${anomaly.count}.${anomaly.hasEmbargoContent ? ' ⚠ Contains embargo-related content.' : ''}`
+        };
+    });
 }
 
 function showEvidence(key) {

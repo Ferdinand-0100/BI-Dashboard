@@ -348,11 +348,15 @@ function buildNetwork() {
 // ============================================
 
 function detectAnomalies() {
-    // Calculate baseline behavior (first week)
+    // Calculate baseline behavior (first week, or pre-breach active days for late-joining agents)
     const firstWeekEnd = new Date('2046-05-24T00:00:00');
+    const breachDayStart = new Date('2046-06-05T00:00:00');
 
     const firstWeekEvents = processedData.events.filter(
         e => e.timestamp < firstWeekEnd
+    );
+    const preBreachEvents = processedData.events.filter(
+        e => e.timestamp < breachDayStart
     );
 
     // Calculate average message frequency per agent
@@ -363,8 +367,17 @@ function detectAnomalies() {
             e => e.agentId === agentId
         );
 
-        baselineFrequency[agentId] =
-            agentFirstWeekMessages.length / 7;
+        if (agentFirstWeekMessages.length > 0) {
+            baselineFrequency[agentId] = agentFirstWeekMessages.length / 7;
+        } else {
+            const agentPreBreach = preBreachEvents.filter(e => e.agentId === agentId);
+            const activeDays = new Set(
+                agentPreBreach.map(e => e.timestamp.toISOString().split('T')[0])
+            ).size;
+            baselineFrequency[agentId] = activeDays > 0
+                ? agentPreBreach.length / activeDays
+                : 0;
+        }
     });
 
     // Detect anomalies day by day
@@ -396,8 +409,10 @@ function detectAnomalies() {
         Object.keys(day.agentCounts).forEach(agentId => {
             const count = day.agentCounts[agentId];
             const baseline = baselineFrequency[agentId] || 0;
+            const hasBaseline = baseline > 0;
+            const exceedsMultiplier = hasBaseline && count > baseline * 2;
 
-            if (count > baseline * 2 || count > 10) {
+            if (exceedsMultiplier || count > 10) {
                 const dayEvents = day.events.filter(
                     e => e.agentId === agentId
                 );
@@ -410,15 +425,16 @@ function detectAnomalies() {
 
                 if (
                     hasEmbargoContent ||
-                    count > baseline * 2
+                    exceedsMultiplier ||
+                    count > 10
                 ) {
                     processedData.anomalies.push({
                         date: day.date,
                         agentId: agentId,
                         agentLabel: agentMetadata[agentId].label,
                         count: count,
-                        baseline: baseline.toFixed(1),
-                        factor: (count / baseline).toFixed(1),
+                        baseline: hasBaseline ? baseline.toFixed(1) : 'N/A',
+                        factor: hasBaseline ? (count / baseline).toFixed(1) : 'N/A',
                         hasEmbargoContent: hasEmbargoContent,
                         events: dayEvents
                     });

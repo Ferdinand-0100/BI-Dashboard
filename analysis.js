@@ -539,6 +539,17 @@ function renderPropagation() {
     const allSensitive = processedData.events.filter(e =>
         terms.some(t => e.content.toLowerCase().includes(t)));
 
+    // Build lookup and find first appearance of each term (across ALL events, not just sensitive)
+    const byId = {};
+    processedData.events.forEach(e => { byId[e.id] = e; });
+
+    const firstByTerm = {};
+    terms.forEach(t => {
+        const e = processedData.events.find(e => e.content.toLowerCase().includes(t));
+        if (e) firstByTerm[t] = e.id;
+    });
+    const firstIds = new Set(Object.values(firstByTerm));
+
     const showAll = document.getElementById('prop-show-all')?.checked;
     let sensitiveEvents;
     if (showAll) {
@@ -548,8 +559,6 @@ function renderPropagation() {
         const CAP = 4;
         const seen = new Set();
         const kept = [];
-        // Always keep first-per-term globally
-        const firstByTermId = new Set(Object.values(firstByTerm));
 
         // Group by day×agent
         const buckets = {};
@@ -562,7 +571,7 @@ function renderPropagation() {
         Object.values(buckets).forEach(bucket => {
             let added = 0;
             bucket.forEach(e => {
-                if (firstByTermId.has(e.id) || e.isLeak) {
+                if (firstIds.has(e.id) || e.isLeak) {
                     kept.push(e); seen.add(e.id); added++;
                 }
             });
@@ -575,27 +584,15 @@ function renderPropagation() {
         sensitiveEvents = kept.sort((a, b) => a.timestamp - b.timestamp);
     }
 
+    // Group by date for Y-band layout
+    const days = [...new Set(sensitiveEvents.map(e => e.timestamp.toISOString().split('T')[0]))].sort();
+
     const statusEl = document.getElementById('propagation-status');
     if (statusEl) {
         const hidden = allSensitive.length - sensitiveEvents.length;
         statusEl.textContent = `Showing ${sensitiveEvents.length} of ${allSensitive.length} sensitive messages across ${days.length} days.` +
             (hidden > 0 ? ` ${hidden} capped (use "Show all" to see every message).` : '');
     }
-
-    // Build lookup
-    const byId = {};
-    processedData.events.forEach(e => { byId[e.id] = e; });
-
-    // Find first appearance of each term (across ALL events, not just sensitive)
-    const firstByTerm = {};
-    terms.forEach(t => {
-        const e = processedData.events.find(e => e.content.toLowerCase().includes(t));
-        if (e) firstByTerm[t] = e.id;
-    });
-    const firstIds = new Set(Object.values(firstByTerm));
-
-    // Group by date for Y-band layout
-    const days = [...new Set(sensitiveEvents.map(e => e.timestamp.toISOString().split('T')[0]))].sort();
 
     // Agent column order (consistent with agentMetadata)
     const AGENT_ORDER = ['legal_agent','quality_agent','social_media_agent','pr_agent','intern_agent','pr_intern_agent','judge_agent'];

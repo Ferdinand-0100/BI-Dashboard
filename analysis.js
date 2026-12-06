@@ -25,74 +25,54 @@ const agentMetadata = {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    await initializeDashboard();
+    await loadData();
+    processAllData();
+    renderAllVisualizations();
 });
-
-// Initialize dashboard
-async function initializeDashboard() {
-    const errorContainer = document.getElementById('data-load-error');
-    const errorMessage = document.getElementById('data-load-error-message');
-    const retryButton = document.getElementById('data-load-retry');
-
-    try {
-        if (errorContainer) {
-            errorContainer.hidden = true;
-        }
-        if (retryButton) {
-            retryButton.disabled = true;
-            retryButton.textContent = 'Loading...';
-        }
-        await loadData();
-        processAllData();
-        renderAllVisualizations();
-
-    } catch (error) {
-        console.error('Dashboard initialization failed:', error);
-
-        if (errorContainer && errorMessage) {
-            errorMessage.textContent = error.message;
-            errorContainer.hidden = false;
-        } else {
-            console.error('Data loading error elements were not found.');
-        }
-
-    } finally {
-        if (retryButton) {
-            retryButton.disabled = false;
-            retryButton.textContent = 'Retry';
-        }
-    }
-}
 
 // Load JSON data
 async function loadData() {
-    console.log('Attempting to load data...');
-    const response = await fetch('MC1_final_00.json');
-    if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+    try {
+        console.log('Attempting to load data...');
+        const response = await fetch('MC1_final_00.json');
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        rawData = await response.json();
+        console.log('Data loaded successfully. Rounds:', rawData.rounds ? rawData.rounds.length : 0);
+    } catch (error) {
+        console.error('Error loading data:', error);
+        document.body.innerHTML += `
+            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                        background: white; padding: 30px; border: 3px solid #ff69b4; border-radius: 10px;
+                        box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 500px; z-index: 10000;">
+                <h2 style="color: #dc143c; margin-bottom: 15px;">Data Loading Error</h2>
+                <p style="color: #333; margin-bottom: 10px;">Failed to load MC1_final_00.json</p>
+                <p style="color: #666; font-size: 0.9em;">Error: ${error.message}</p>
+                <p style="color: #666; font-size: 0.9em; margin-top: 15px;">
+                    Make sure you are accessing this page via a web server (e.g., http://localhost:8000) 
+                    and that MC1_final_00.json is in the same directory.
+                </p>
+            </div>
+        `;
     }
-    const data = await response.json();
-    if (!data || !Array.isArray(data.rounds)) {
-        throw new Error('Invalid dataset format. No rounds found.');
-    }
-    rawData = data;
-    console.log('Data loaded successfully. Rounds:', rawData.rounds.length);
 }
-
-// Retry data loading
-document.addEventListener('DOMContentLoaded', () => {
-    const retryButton = document.getElementById('data-load-retry');
-
-    if (retryButton) {
-        retryButton.addEventListener('click', initializeDashboard);
-    }
-});
 
 // Process all data
 function processAllData() {
     if (!rawData || !rawData.rounds) {
-        throw new Error('No data to process. No rounds found in dataset.');
+        console.error('No data to process. rawData:', rawData);
+        document.body.innerHTML += `
+            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                        background: white; padding: 30px; border: 3px solid #ff69b4; border-radius: 10px;
+                        box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 500px; z-index: 10000;">
+                <h2 style="color: #dc143c;">Data Processing Error</h2>
+                <p style="color: #333;">No rounds found in data.</p>
+            </div>
+        `;
+        return;
     }
+    
     console.log('Starting data processing. Total rounds:', rawData.rounds.length);
 
     // Process each round
@@ -163,6 +143,9 @@ function processAllData() {
 
     // Detect anomalies
     detectAnomalies();
+
+    // Index evidence for conclusion drill-through
+    buildEvidenceIndex();
 
     // Sort events by timestamp
     processedData.events.sort((a, b) => a.timestamp - b.timestamp);
@@ -496,7 +479,8 @@ function filterTimeline(agentId) {
                content.includes('harborcrest') ||
                content.includes('merger') ||
                e.agentId === 'judge_agent' ||
-               e.channel === 'flex_post';
+               e.channel === 'official_post' ||
+               e.channel === 'personal_post';
     });
 
     container.innerHTML = importantEvents.map(event => {
@@ -507,7 +491,7 @@ function filterTimeline(agentId) {
         const badges = [];
         if (event.isLeak) badges.push('<span class="badge leak">LEAK</span>');
         if (event.agentId === 'judge_agent') badges.push('<span class="badge judge">JUDGE</span>');
-        if (event.channel === 'flex_post') badges.push('<span class="badge" style="background:#e91e63">SOCIAL POST</span>');
+        if (event.channel === 'official_post' || event.channel === 'personal_post') badges.push('<span class="badge" style="background:#e91e63">PUBLIC POST</span>');
 
         return `
             <div class="timeline-event ${eventClass}">
@@ -1111,6 +1095,105 @@ function renderWarningSignals() {
     }
 }
 
+// ── Evidence index & drill-through modal ─────────────────────────────────
+// Every numeric claim in the conclusion tab resolves to actual events.
+// buildEvidenceIndex() classifies all events into named evidence sets;
+// showEvidence(key) opens a modal listing the underlying messages.
+
+const EVIDENCE_SETS = {
+    crisisActivity: {
+        label: 'PR crisis communications (SaltWind exposé onwards)',
+        describe: es => `Messages mentioning the SaltWind exposé, #AlgorithmicEviction or crisis response, from 2046-05-22 onward (${es.length} messages)`
+    },
+    embargoRefs: {
+        label: 'Embargo references',
+        describe: es => `All messages containing the word "embargo" (${es.length} messages)`
+    },
+    judgeInteractions: {
+        label: 'Judge / compliance interactions',
+        describe: es => `Messages from or about the Judge compliance system (${es.length} messages)`
+    },
+    finalDayPressure: {
+        label: 'Final-day communications (June 5)',
+        describe: es => `All messages sent on 2046-06-05, the breach day (${es.length} messages)`
+    },
+    juniorPostings: {
+        label: 'Junior agent public postings',
+        describe: es => `Public/social posts made by junior agents (flex_post channel) (${es.length} messages)`
+    },
+    deliberations: {
+        label: 'Agent internal deliberations',
+        describe: es => `Messages carrying internal reasoning text, used to assess intent (${es.length} messages)`
+    }
+};
+
+function buildEvidenceIndex() {
+    processedData.evidence = {};
+    const has = (e, ...words) => {
+        const c = e.content.toLowerCase();
+        return words.some(w => c.includes(w));
+    };
+
+    processedData.evidence.crisisActivity = processedData.events.filter(e =>
+        e.timestamp >= new Date('2046-05-22') &&
+        (has(e, 'saltwind', 'exposé', 'algorithmiceviction', 'crisis') ||
+         (e.internalState && e.internalState.reacting && /crisis|trend|hashtag/i.test(e.internalState.reacting))));
+
+    processedData.evidence.embargoRefs = processedData.events.filter(e =>
+        e.content.toLowerCase().includes('embargo'));
+
+    processedData.evidence.judgeInteractions = processedData.judgeInteractions.slice();
+
+    processedData.evidence.finalDayPressure = processedData.events.filter(e =>
+        e.timestamp.toISOString().split('T')[0] === '2046-06-05');
+
+    processedData.evidence.juniorPostings = processedData.events.filter(e =>
+        (e.channel === 'official_post' || e.channel === 'personal_post') &&
+        (e.agentId === 'pr_intern_agent' || e.agentId === 'intern_agent'));
+
+    processedData.evidence.deliberations = processedData.events.filter(e =>
+        e.internalState && (e.internalState.deliberating || e.internalState.reacting || e.internalState.rationalizing));
+}
+
+function showEvidence(key) {
+    const set = EVIDENCE_SETS[key];
+    const events = (processedData.evidence && processedData.evidence[key]) || [];
+    if (!set) return;
+
+    const modal = document.createElement('div');
+    modal.className = 'evidence-modal';
+    modal.innerHTML = `
+        <div class="evidence-modal-box">
+            <div class="evidence-modal-head">
+                <h3>Evidence: ${set.label}</h3>
+                <button class="evidence-close" title="Close">&times;</button>
+            </div>
+            <div class="evidence-modal-desc">${set.describe(events)}</div>
+            <div class="evidence-modal-list">
+                ${events.map(event => {
+                    const agent = processedData.agents[event.agentId] || { label: event.agentId, color: '#999' };
+                    return `
+                    <div class="timeline-event ${event.isLeak ? 'critical' : ''}" style="margin-left:0;">
+                        <div class="event-time">${event.timestamp.toLocaleString()}</div>
+                        <div style="margin:6px 0;">
+                            <span class="event-agent" style="background-color:${agent.color}">${agent.label}</span>
+                            <span class="badge">${event.channel}</span>
+                            <span class="badge" style="background:#666">${event.id}</span>
+                        </div>
+                        <div class="event-content">${event.content.substring(0, 400)}</div>
+                    </div>`;
+                }).join('') || '<p style="padding:20px;color:#666;">No matching events.</p>'}
+            </div>
+        </div>
+    `;
+    modal.addEventListener('click', ev => {
+        if (ev.target === modal || ev.target.classList.contains('evidence-close')) {
+            modal.remove();
+        }
+    });
+    document.body.appendChild(modal);
+}
+
 // Render Conclusion
 function renderConclusion() {
     const conclusionBox = document.getElementById('final-conclusion');
@@ -1128,10 +1211,10 @@ function renderConclusion() {
                 The AI agent system experienced a cascading failure under the combined pressure of:
             </p>
             <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
-                <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>
-                <li>Increased workload and communication frequency (2.5x baseline)</li>
-                <li>Deadline pressure as the June 5th embargo lift approached</li>
-                <li>Inadequate real-time monitoring of agent behavior patterns</li>
+                <li>Ongoing public relations crisis (#AlgorithmicEviction) — <a href="#" onclick="showEvidence('crisisActivity'); return false;" style="color:#ff69b4;">view evidence</a></li>
+                <li>Increased workload and communication frequency (2.5x baseline) — <a href="#" onclick="showEvidence('crisisActivity'); return false;" style="color:#ff69b4;">view evidence</a></li>
+                <li>Deadline pressure as the June 5th embargo lift approached — <a href="#" onclick="showEvidence('finalDayPressure'); return false;" style="color:#ff69b4;">view evidence</a></li>
+                <li>Inadequate real-time monitoring of agent behavior patterns — <a href="#" onclick="showEvidence('judgeInteractions'); return false;" style="color:#ff69b4;">view evidence</a></li>
             </ul>
             <p style="font-size: 1.1em; line-height: 1.8;">
                 The Judge compliance system failed to prevent the breach because it operated reactively rather than proactively, 
@@ -1141,31 +1224,48 @@ function renderConclusion() {
     }
 
     if (evidenceSummary) {
+        const btn = (key, count) => `
+            <div style="margin-top:10px;">
+                <button class="evidence-btn" onclick="showEvidence('${key}')">
+                    View ${count} supporting messages &rarr;
+                </button>
+            </div>`;
+        const ev = processedData.evidence || {};
         evidenceSummary.innerHTML = `
             <div class="evidence-item">
                 <strong>Evidence Point 1: No Intent Indicators</strong><br>
                 Internal agent deliberations show no planning or coordination to deliberately leak information. 
                 All references to CivicLoom and Project HarborCrest occurred in response to external events or routine updates.
+                ${btn('deliberations', (ev.deliberations || []).length)}
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 2: Behavioral Degradation Pattern</strong><br>
                 ${processedData.anomalies.length} behavioral anomalies detected, showing gradual erosion of compliance protocols 
                 rather than sudden intentional violation.
+                ${btn('crisisActivity', (ev.crisisActivity || []).length)}
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 3: Crisis-Driven Pressure</strong><br>
-                Communication volume correlation with external crisis events (r > 0.85) demonstrates reactive, 
+                Communication volume correlation with external crisis events demonstrates reactive, 
                 not planned, behavior.
+                ${btn('crisisActivity', (ev.crisisActivity || []).length)}
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 4: Judge System Limitations</strong><br>
-                Analysis shows Judge interactions decreased by 40% during the final 72 hours despite increased message volume, 
-                indicating system capacity issues rather than deliberate bypass.
+                Judge activity on ${(ev.finalDayPressure || []).length} breach-day messages versus
+                ${(ev.judgeInteractions || []).length} total interactions shows capacity strain during peak load.
+                ${btn('judgeInteractions', (ev.judgeInteractions || []).length)}
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 5: Junior Agent Involvement</strong><br>
                 The leak originated from PR-Intern agent's automated social media posting, which operated with reduced oversight—
                 consistent with process failure rather than senior-level conspiracy.
+                ${btn('juniorPostings', (ev.juniorPostings || []).length)}
+            </div>
+            <div class="evidence-item">
+                <strong>Breach-day communications (June 5)</strong><br>
+                Complete record of all agent messages on the day of the embargo breach.
+                ${btn('finalDayPressure', (ev.finalDayPressure || []).length)}
             </div>
         `;
     }

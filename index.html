@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,7 +6,6 @@
     <title>TenantThread Embargo Breach Investigation</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -331,42 +329,6 @@
             color: #ff69b4;
         }
 
-        .data-load-error {
-            margin: 24px 30px;
-            padding: 24px;
-            border: 2px solid #dc143c;
-            border-radius: 8px;
-            background: #fff0f5;
-        }
-
-        .data-load-error[hidden] {
-            display: none;
-        }
-
-        .data-load-error h2 {
-            margin-bottom: 10px;
-            color: #dc143c;
-        }
-
-        .data-load-error p {
-            margin-bottom: 16px;
-        }
-
-        .data-load-error button {
-            padding: 10px 18px;
-            border: 0;
-            border-radius: 6px;
-            background: #ff69b4;
-            color: #ffffff;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .data-load-error button:disabled {
-            cursor: wait;
-            opacity: 0.7;
-        }
-
         .conclusion-box {
             background: linear-gradient(135deg, #fff0f5 0%, #ffe4e1 100%);
             border: 2px solid #ff69b4;
@@ -390,42 +352,6 @@
 
         .evidence-item strong {
             color: #ff69b4;
-        }
-
-        .export-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 20px;
-        }
-
-        .export-button {
-            padding: 12px 22px;
-            border: 2px solid #ff69b4;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .export-button.pdf {
-            background: #ff69b4;
-            color: #ffffff;
-        }
-
-        .export-button.csv {
-            background: #ffffff;
-            color: #ff69b4;
-        }
-
-        .export-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(255,105,180,0.25);
-        }
-
-        .export-button:active {
-            transform: translateY(0);
         }
 
         table {
@@ -504,15 +430,81 @@
             color: #333333;
         }
 
-        #agent-tbody tr.cross-filter-active td {
-            background-color: #ffe4ef !important;
-            border-top: 2px solid #ff69b4;
-            border-bottom: 2px solid #ff69b4;
+        .evidence-btn {
+            background: #fff0f5;
+            color: #ff69b4;
+            border: 2px solid #ff69b4;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 0.88em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
         }
 
-        #agent-tbody tr.cross-filter-active td:first-child {
-            border-left: 4px solid #ff69b4;
-            font-weight: bold;
+        .evidence-btn:hover {
+            background: #ff69b4;
+            color: #ffffff;
+        }
+
+        .evidence-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(51, 33, 49, 0.55);
+            z-index: 5000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .evidence-modal-box {
+            background: #ffffff;
+            border-radius: 12px;
+            border: 2px solid #ff69b4;
+            width: min(760px, 100%);
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+        }
+
+        .evidence-modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 24px;
+            border-bottom: 2px solid #ffb3d9;
+        }
+
+        .evidence-modal-head h3 {
+            color: #ff69b4;
+            margin: 0;
+        }
+
+        .evidence-close {
+            background: transparent;
+            border: 2px solid #ffb3d9;
+            border-radius: 6px;
+            color: #ff69b4;
+            font-size: 1.2em;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+        }
+
+        .evidence-close:hover { background: #fff0f5; }
+
+        .evidence-modal-desc {
+            padding: 12px 24px;
+            color: #666;
+            font-size: 0.92em;
+            border-bottom: 1px solid #ffe4e1;
+        }
+
+        .evidence-modal-list {
+            overflow-y: auto;
+            padding: 18px 24px;
         }
     </style>
 </head>
@@ -524,12 +516,6 @@
             <strong>Investigation Status:</strong> Analyzing AI agent communications from May 17 - June 5, 2046 to determine if the embargo breach was deliberate or systemic failure.
         </div>
     </div>
-
-    <section id="data-load-error" class="data-load-error" role="alert" aria-live="assertive" hidden>
-        <h2>Data Loading Error</h2>
-        <p id="data-load-error-message"></p>
-        <button id="data-load-retry" type="button">Retry loading data</button>
-    </section>
 
     <div class="nav-tabs">
         <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
@@ -681,27 +667,10 @@
             <h2>Recommendations</h2>
             <div id="recommendations"></div>
         </div>
-
-        <div class="panel">
-            <h2>Export Investigation Findings</h2>
-            <p style="margin-bottom: 15px; line-height: 1.6;">
-                Download the investigation findings, evidence summary, recommendations, and detected anomalies for offline review.
-            </p>
-            <div class="export-actions">
-                <button type="button" class="export-button pdf" onclick="exportFindingsPDF()">Download Findings as PDF</button>
-                <button type="button" class="export-button csv" onclick="exportFindingsCSV()">Download Findings as CSV</button>
-            </div>
-        </div>
     </div>
 
     <div class="tooltip" id="tooltip"></div>
 
-    <script src="data.js"></script>
-    <script src="overview.js"></script>
-    <script src="timeline.js"></script>
-    <script src="network.js"></script>
-    <script src="behavior.js"></script>
-    <script src="export.js"></script>
-    <script src="app.js"></script>
+    <script src="analysis.js"></script>
 </body>
 </html>

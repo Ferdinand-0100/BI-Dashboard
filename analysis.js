@@ -599,55 +599,89 @@ function renderPropagation() {
     const agents = AGENT_ORDER.filter(a => sensitiveEvents.some(e => e.agentId === a));
 
     // Layout constants
-    const COL_W   = 130;
-    const LEFT_PAD = 70;   // space for day labels
-    const TOP_PAD  = 50;   // space for agent labels
-    const NODE_R   = 10;
-    const DAY_H    = 160;  // vertical height per day band
-    const svgW     = LEFT_PAD + agents.length * COL_W + 20;
-    const svgH     = TOP_PAD + days.length * DAY_H + 40;
+    const COL_W    = 160;
+    const LEFT_PAD = 75;   // space for day/hour labels
+    const TOP_PAD  = 48;   // space for agent labels
+    const NODE_R   = 7;
 
     // Assign x per agent
     const agentX = {};
     agents.forEach((a, i) => { agentX[a] = LEFT_PAD + i * COL_W + COL_W / 2; });
 
-    // Assign y per event: within each day band, spread by time-of-day
+    // Dynamic height per day band based on peak column density
+    const dayBands = [];
+    let curY = TOP_PAD;
+    days.forEach(day => {
+        const dayEvs = sensitiveEvents
+            .filter(e => e.timestamp.toISOString().split('T')[0] === day)
+            .sort((a, b) => a.timestamp - b.timestamp);
+        const colCounts = {};
+        dayEvs.forEach(e => { colCounts[e.agentId] = (colCounts[e.agentId] || 0) + 1; });
+        const maxInCol = Math.max(1, ...Object.values(colCounts));
+        const bandH = Math.max(105, Math.min(460, maxInCol * 16 + 48));
+        dayBands.push({ day, top: curY, height: bandH, events: dayEvs });
+        curY += bandH;
+    });
+
+    const svgW = LEFT_PAD + agents.length * COL_W + 30;
+    const svgH = curY + 30;
+
+    // Assign (x, y) per event with beeswarm-style horizontal dodge for close timestamps
     const nodePos = {};
-    days.forEach((day, di) => {
-        const dayBandTop = TOP_PAD + di * DAY_H + 30;
-        const dayBandH   = DAY_H - 40;
-        const dayEvs = sensitiveEvents.filter(e => e.timestamp.toISOString().split('T')[0] === day)
-                                      .sort((a, b) => a.timestamp - b.timestamp);
-        const times = dayEvs.map(e => e.timestamp.getTime());
-        const tMin  = Math.min(...times), tMax = Math.max(...times);
-        const tRange = tMax - tMin || 1;
-        dayEvs.forEach(e => {
-            const relY = (e.timestamp.getTime() - tMin) / tRange;
-            nodePos[e.id] = {
-                x: agentX[e.agentId] || LEFT_PAD,
-                y: dayBandTop + relY * dayBandH
-            };
+    const LANE_OFFSETS = [0, -16, 16, -32, 32, -48, 48];
+    dayBands.forEach(band => {
+        const innerTop = band.top + 26;
+        const innerH   = band.height - 42;
+        const times    = band.events.map(e => e.timestamp.getTime());
+        const tMin     = Math.min(...times), tMax = Math.max(...times);
+        const tRange   = tMax - tMin || 1;
+
+        const placedByAgent = {};
+        band.events.forEach(e => {
+            const relY = tMax === tMin ? 0.5 : (e.timestamp.getTime() - tMin) / tRange;
+            const y = innerTop + relY * innerH;
+            const baseX = agentX[e.agentId] || LEFT_PAD;
+            const placed = placedByAgent[e.agentId] || (placedByAgent[e.agentId] = []);
+
+            let chosenX = baseX;
+            for (const off of LANE_OFFSETS) {
+                const candX = baseX + off;
+                const overlaps = placed.some(p => Math.hypot(p.x - candX, p.y - y) < NODE_R * 2.3);
+                if (!overlaps) { chosenX = candX; break; }
+            }
+            placed.push({ x: chosenX, y });
+            nodePos[e.id] = { x: chosenX, y };
         });
     });
 
-    // Build edges
+    // Build edges (deduplicated & restrained direct edges so bursts don't form ribbons)
     const edges = [];
+    const edgeSeen = new Set();
     sensitiveEvents.forEach(e => {
         // Reply chain
         if (e.respondingTo && byId[e.respondingTo] && nodePos[e.respondingTo]) {
             const src = byId[e.respondingTo];
             const isFirst = firstIds.has(e.id) || firstIds.has(src.id);
-            edges.push({ src: e.respondingTo, dst: e.id, type: isFirst ? 'first' : 'reply' });
+            const k = `${e.respondingTo}->${e.id}`;
+            if (!edgeSeen.has(k)) {
+                edgeSeen.add(k);
+                edges.push({ src: e.respondingTo, dst: e.id, type: isFirst ? 'first' : 'reply' });
+            }
         }
-        // Direct recipients (non-ALL, different agent, within sensitiveEvents)
+        // Direct recipients (non-ALL, different agent, deduplicated per target node)
         (e.recipients || []).forEach(raw => {
             const rid = resolveRecipient(raw);
             if (rid !== e.agentId && rid !== 'ALL') {
                 const target = sensitiveEvents.find(t => t.agentId === rid &&
-                    Math.abs(t.timestamp - e.timestamp) < 2 * 3600 * 1000 &&
+                    Math.abs(t.timestamp - e.timestamp) < 30 * 60 * 1000 &&
                     t.timestamp >= e.timestamp && t.id !== e.id);
                 if (target && nodePos[target.id]) {
-                    edges.push({ src: e.id, dst: target.id, type: 'direct' });
+                    const k = `${e.id}->${target.id}`;
+                    const rev = `${target.id}->${e.id}`;
+                    if (!edgeSeen.has(k) && !edgeSeen.has(rev)) {
+                        edgeSeen.add(k);
+                        edges.push({ src: e.id, dst: target.id, type: 'direct' });
+                    }
                 }
             }
         });
@@ -673,29 +707,34 @@ function renderPropagation() {
             </span>`).join(' &nbsp;|&nbsp; ') +
             ' &nbsp;|&nbsp; <span style="display:inline-flex;align-items:center;gap:5px;"><svg width="30" height="10"><line x1="0" y1="5" x2="30" y2="5" stroke="#ff69b4" stroke-width="2"/></svg> Reply chain</span>' +
             ' &nbsp;<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="30" height="10"><line x1="0" y1="5" x2="30" y2="5" stroke="#ffb3d9" stroke-width="2" stroke-dasharray="5 3"/></svg> Direct recipient</span>' +
-            ' &nbsp;<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="#dc143c" stroke-width="2.5"/></svg> First introduction</span>';
+            ' &nbsp;<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="#dc143c" stroke-width="2.5"/></svg> First introduction</span>' +
+            ' &nbsp;|&nbsp; <em style="color:#999">Hover a node to isolate its connections</em>';
     }
 
     // Draw SVG
     container.innerHTML = '';
+    const actualW = Math.max(svgW, container.clientWidth || 0);
     const svg = d3.select(container).append('svg')
-        .attr('width', Math.max(svgW, container.clientWidth))
+        .attr('width', actualW)
         .attr('height', svgH);
 
     const propTooltip = document.getElementById('prop-tooltip');
 
     // Day band backgrounds + labels
-    days.forEach((day, di) => {
-        const bandY = TOP_PAD + di * DAY_H;
+    dayBands.forEach((band, di) => {
         svg.append('rect')
-            .attr('x', 0).attr('y', bandY)
-            .attr('width', svgW).attr('height', DAY_H)
-            .attr('fill', di % 2 === 0 ? '#fff8fc' : '#fff0f5')
-            .attr('stroke', 'none');
+            .attr('x', 0).attr('y', band.top)
+            .attr('width', actualW).attr('height', band.height)
+            .attr('fill', di % 2 === 0 ? '#fff9fc' : '#fff2f7')
+            .attr('stroke', '#ffe4e1').attr('stroke-width', 0.5);
         svg.append('text')
             .attr('class', 'prop-day-label')
-            .attr('x', 8).attr('y', bandY + 18)
-            .text(day.slice(5)); // MM-DD
+            .attr('x', 10).attr('y', band.top + 18)
+            .text(band.day.slice(5)); // MM-DD
+        svg.append('text')
+            .attr('x', 10).attr('y', band.top + 32)
+            .attr('font-size', '10px').attr('fill', '#c8a2b4')
+            .text(`${band.events.length} msgs`);
     });
 
     // Agent column headers
@@ -703,7 +742,7 @@ function renderPropagation() {
         const meta = agentMetadata[a] || { label: a, color: '#ffb3d9' };
         svg.append('text')
             .attr('class', 'prop-agent-label')
-            .attr('x', agentX[a]).attr('y', TOP_PAD - 10)
+            .attr('x', agentX[a]).attr('y', TOP_PAD - 12)
             .attr('text-anchor', 'middle')
             .attr('fill', meta.color)
             .text(meta.label);
@@ -716,22 +755,23 @@ function renderPropagation() {
 
     // Edges (behind nodes)
     const edgeG = svg.append('g');
+    const edgeEls = [];
     edges.forEach(edge => {
         const s = nodePos[edge.src], d = nodePos[edge.dst];
         if (!s || !d) return;
-        // Curved path: cubic bezier, control points at mid-height
-        const mx = (s.x + d.x) / 2;
         const my = (s.y + d.y) / 2;
         const dy = Math.abs(d.y - s.y);
-        const curve = dy < 5 ? 40 : 0; // horizontal spread for same-Y edges
-        const path = s.x === d.x
-            ? `M${s.x},${s.y} C${s.x + curve},${s.y + (d.y-s.y)*0.4} ${d.x + curve},${d.y - (d.y-s.y)*0.4} ${d.x},${d.y}`
+        const curve = dy < 6 ? 32 : 18;
+        const path = Math.abs(s.x - d.x) < 2
+            ? `M${s.x},${s.y} C${s.x + curve},${s.y + (d.y - s.y) * 0.4} ${d.x + curve},${d.y - (d.y - s.y) * 0.4} ${d.x},${d.y}`
             : `M${s.x},${s.y} C${s.x},${my} ${d.x},${my} ${d.x},${d.y}`;
-        edgeG.append('path')
+        const baseOpacity = edge.type === 'first' ? 0.85 : (edge.type === 'reply' ? 0.55 : 0.22);
+        const el = edgeG.append('path')
             .attr('class', `prop-edge ${edge.type}`)
             .attr('d', path)
-            .attr('stroke-width', edge.type === 'first' ? 2.5 : 1.5)
-            .attr('marker-end', null);
+            .attr('stroke-width', edge.type === 'first' ? 2.2 : (edge.type === 'reply' ? 1.5 : 1))
+            .style('stroke-opacity', baseOpacity);
+        edgeEls.push({ edge, el, baseOpacity });
     });
 
     // Nodes
@@ -749,7 +789,7 @@ function renderPropagation() {
         if (isFirst) {
             g.append('circle')
                 .attr('class', 'prop-first-ring')
-                .attr('r', 15)
+                .attr('r', 12)
                 .attr('stroke', color);
         }
 
@@ -757,10 +797,15 @@ function renderPropagation() {
             .attr('r', NODE_R)
             .attr('fill', color)
             .attr('stroke', '#fff')
-            .attr('stroke-width', 2);
+            .attr('stroke-width', 1.8);
 
-        // Hover
+        // Hover: tooltip + isolate connected edges
         g.on('mousemove', ev => {
+            edgeEls.forEach(({ edge, el }) => {
+                const connected = edge.src === e.id || edge.dst === e.id;
+                el.style('stroke-opacity', connected ? 0.95 : 0.05)
+                  .attr('stroke-width', connected ? 2.5 : 1);
+            });
             const snippet = e.content.length > 220 ? e.content.slice(0, 220) + '…' : e.content;
             const matchedTerms = terms.filter(t => e.content.toLowerCase().includes(t));
             propTooltip.style.display = 'block';
@@ -773,7 +818,13 @@ function renderPropagation() {
             propTooltip.style.left  = (ev.clientX + 14) + 'px';
             propTooltip.style.top   = (ev.clientY - 14) + 'px';
         })
-        .on('mouseleave', () => { propTooltip.style.display = 'none'; });
+        .on('mouseleave', () => {
+            propTooltip.style.display = 'none';
+            edgeEls.forEach(({ edge, el, baseOpacity }) => {
+                el.style('stroke-opacity', baseOpacity)
+                  .attr('stroke-width', edge.type === 'first' ? 2.2 : (edge.type === 'reply' ? 1.5 : 1));
+            });
+        });
     });
 }
 

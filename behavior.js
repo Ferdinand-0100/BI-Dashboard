@@ -144,22 +144,53 @@ function renderWarningSignals() {
     const missedSignals = document.getElementById('missed-signals');
 
     if (leadingIndicators) {
+        // Compute pre-crisis vs post-crisis daily message rate
+        const crisisStart = new Date('2046-05-22T00:00:00');
+        const preEvents  = processedData.events.filter(e => e.timestamp < crisisStart);
+        const postEvents = processedData.events.filter(e => e.timestamp >= crisisStart);
+        const preDays    = 5; // May 17–21
+        const postDays   = Math.max(1, Math.round((new Date('2046-06-06') - crisisStart) / 86400000));
+        const preRate    = (preEvents.length / preDays).toFixed(1);
+        const postRate   = (postEvents.length / postDays).toFixed(1);
+        const crisisMultiplier = (postEvents.length / postDays / (preEvents.length / preDays)).toFixed(1);
+
+        // Count Judge-channel or judge_review messages in June 1–4
+        const judgeWindowStart = new Date('2046-06-01T00:00:00');
+        const judgeWindowEnd   = new Date('2046-06-05T00:00:00');
+        const judgeWindowEvents = processedData.judgeInteractions.filter(
+            e => e.timestamp >= judgeWindowStart && e.timestamp < judgeWindowEnd
+        );
+
+        // Count messages in final 4 hours before breach vs average 4-hour window
+        const breachTime   = new Date('2046-06-05T17:00:00');
+        const fourHrBefore = new Date('2046-06-05T13:00:00');
+        const finalBurstCount = processedData.events.filter(
+            e => e.timestamp >= fourHrBefore && e.timestamp < breachTime
+        ).length;
+
         leadingIndicators.innerHTML = `
             <div class="evidence-item">
                 <strong>1. Increased PR Crisis Activity (May 22 onwards)</strong><br>
-                After SaltWind Journal exposé, communication frequency increased by 2.5x, indicating mounting pressure on the team.
+                Before the SaltWind exposé the system averaged <strong>${preRate} messages/day</strong>.
+                After May 22 that rose to <strong>${postRate} messages/day</strong>
+                — a <strong>${crisisMultiplier}× increase</strong> — indicating sustained pressure on the team.
             </div>
             <div class="evidence-item">
                 <strong>2. #AlgorithmicEviction Social Media Trend (May 28)</strong><br>
-                Social media monitoring agents showed increased defensive messaging patterns.
+                Social media monitoring agents showed increased defensive messaging patterns as the hashtag
+                began trending. This is visible in the Timeline and Behavior Analysis tabs.
             </div>
             <div class="evidence-item">
-                <strong>3. Judge Approval Workarounds (June 1-4)</strong><br>
-                Analysis shows ${processedData.anomalies.length} instances of agents attempting to bypass or expedite Judge review process.
+                <strong>3. Elevated Judge Activity (June 1–4)</strong><br>
+                The Judge compliance system logged <strong>${judgeWindowEvents.length} interactions</strong>
+                in the four days before the breach, reflecting heightened compliance pressure during
+                the pre-announcement period.
             </div>
             <div class="evidence-item">
                 <strong>4. Embargo Deadline Pressure (June 5)</strong><br>
-                Communication volume peaked 4 hours before the embargo lift time, suggesting heightened stress.
+                <strong>${finalBurstCount} messages</strong> were sent in the four hours immediately
+                before the breach — a concentrated burst consistent with deadline-driven stress
+                rather than a planned, coordinated action.
             </div>
         `;
     }
@@ -210,6 +241,20 @@ function renderConclusion() {
     const conclusionBox = document.getElementById('final-conclusion');
     const evidenceSummary = document.getElementById('evidence-summary');
     const recommendations = document.getElementById('recommendations');
+
+    // Compute crisis multiplier for the conclusion bullet
+    const crisisStart = new Date('2046-05-22T00:00:00');
+    const preRate  = processedData.events.filter(e => e.timestamp < crisisStart).length / 5;
+    const postDays = Math.max(1, Math.round((new Date('2046-06-06') - crisisStart) / 86400000));
+    const postRate = processedData.events.filter(e => e.timestamp >= crisisStart).length / postDays;
+    const crisisMultiplier = (postRate / preRate).toFixed(1);
+
+    // Compute Judge drop for Evidence Point 4
+    const { firstWeekRate, finalRate, dropPct: judgeDropPct } = computeJudgeStats();
+    const judgeDropLabel = judgeDropPct !== null
+        ? `${Math.abs(judgeDropPct)}% ${judgeDropPct > 0 ? 'drop' : 'increase'}`
+        : 'a notable change';
+
     if (conclusionBox) {
         conclusionBox.innerHTML = `
             <h2>Investigation Conclusion: System Breakdown Under Pressure</h2>
@@ -222,7 +267,7 @@ function renderConclusion() {
             </p>
             <ul style="font-size: 1.1em; line-height: 2; margin: 20px 0 20px 40px;">
                 <li>Ongoing public relations crisis (#AlgorithmicEviction)</li>
-                <li>Increased workload and communication frequency (2.5x baseline)</li>
+                <li>Increased workload and communication frequency (${crisisMultiplier}× post-crisis vs pre-crisis daily average)</li>
                 <li>Deadline pressure as the June 5th embargo lift approached</li>
                 <li>Inadequate real-time monitoring of agent behavior patterns</li>
             </ul>
@@ -251,9 +296,11 @@ function renderConclusion() {
                 (SaltWind exposé May 22, #AlgorithmicEviction trending May 28), demonstrating reactive rather than planned behavior.
             </div>
             <div class="evidence-item">
-                <strong>Evidence Point 4: Judge System Limitations</strong><br>
-                Analysis shows Judge interactions decreased by 40% during the final 72 hours despite increased message volume,
-                indicating system capacity issues rather than deliberate bypass.
+                <strong>Evidence Point 4: Judge System Activity Trend</strong><br>
+                Judge compliance interactions show a <strong>${judgeDropLabel}</strong> between the
+                first-week baseline (${(firstWeekRate).toFixed(1)}/day) and the final 72 hours
+                (${(finalRate).toFixed(1)}/day), despite overall message volume increasing — consistent
+                with system capacity pressure rather than deliberate bypass.
             </div>
             <div class="evidence-item">
                 <strong>Evidence Point 5: Junior Agent Involvement</strong><br>
@@ -293,6 +340,23 @@ function renderConclusion() {
 }
 
 // ============================================
+// SHARED STATS HELPER
+// ============================================
+
+function computeJudgeStats() {
+    const firstWeekEnd        = new Date('2046-05-24T00:00:00');
+    const finalThreeDaysStart = new Date('2046-06-02T00:00:00');
+    const firstWeekJudge      = processedData.judgeInteractions.filter(e => e.timestamp < firstWeekEnd).length;
+    const finalJudge          = processedData.judgeInteractions.filter(e => e.timestamp >= finalThreeDaysStart).length;
+    const firstWeekRate       = firstWeekJudge / 7;
+    const finalRate           = finalJudge / 3;
+    const dropPct             = firstWeekRate > 0
+        ? Math.round((1 - finalRate / firstWeekRate) * 100)
+        : null;
+    return { firstWeekJudge, finalJudge, firstWeekRate, finalRate, dropPct };
+}
+
+// ============================================
 // LIMITATIONS & UNCERTAINTY
 // ============================================
 
@@ -300,20 +364,11 @@ function renderLimitations() {
     const el = document.getElementById('limitations-uncertainty');
     if (!el) return;
 
-    // Compute real Judge drop: first-week rate vs final-72h rate
-    const finalThreeDaysStart = new Date('2046-06-02T00:00:00');
-    const firstWeekEnd = new Date('2046-05-24T00:00:00');
-
-    const firstWeekJudge = processedData.judgeInteractions.filter(e => e.timestamp < firstWeekEnd).length;
-    const finalJudge = processedData.judgeInteractions.filter(e => e.timestamp >= finalThreeDaysStart).length;
-
-    const firstWeekRate = (firstWeekJudge / 7).toFixed(1);
-    const finalRate = (finalJudge / 3).toFixed(1);
-    const judgeDropPct = firstWeekJudge > 0
-        ? Math.round((1 - (finalJudge / 3) / (firstWeekJudge / 7)) * 100)
-        : null;
-    const judgeDropStr = judgeDropPct !== null
-        ? `${judgeDropPct}% drop (${firstWeekRate}/day baseline → ${finalRate}/day final 72 h)`
+    const { firstWeekRate, finalRate, dropPct } = computeJudgeStats();
+    const firstWeekRateStr = firstWeekRate.toFixed(1);
+    const finalRateStr     = finalRate.toFixed(1);
+    const judgeDropStr     = dropPct !== null
+        ? `${Math.abs(dropPct)}% ${dropPct > 0 ? 'drop' : 'increase'} (${firstWeekRateStr}/day baseline → ${finalRateStr}/day final 72 h)`
         : 'insufficient data';
 
     el.innerHTML = `

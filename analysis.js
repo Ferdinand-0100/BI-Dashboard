@@ -510,6 +510,276 @@ function filterTimeline(agentId) {
     }).join('');
 }
 
+// Timeline view toggle
+function switchTimelineView(view) {
+    document.getElementById('timeline-feed-view').style.display        = view === 'feed'        ? '' : 'none';
+    document.getElementById('timeline-propagation-view').style.display = view === 'propagation' ? '' : 'none';
+    document.getElementById('btn-feed').classList.toggle('active',        view === 'feed');
+    document.getElementById('btn-propagation').classList.toggle('active', view === 'propagation');
+    if (view === 'propagation') renderPropagation();
+}
+
+// ── Information Propagation DAG ───────────────────────────────────────────
+// Layered DAG: Y = time (days), X = agent columns.
+// Nodes = individual sensitive messages.
+// Edges = responding_to reply chains (solid) or direct recipients (dashed).
+// First introduction of each term gets a pulsing ring.
+
+function renderPropagation() {
+    const container = document.getElementById('propagation-container');
+    if (!container) return;
+
+    // Which terms are checked
+    const terms = [...document.querySelectorAll('.prop-term:checked')].map(c => c.value);
+    if (!terms.length) { container.innerHTML = '<p style="padding:20px;color:#666">Select at least one term.</p>'; return; }
+
+    // Filter to sensitive events
+    // June 5 has 190+ matches — cap per-agent to the most informative:
+    // first occurrence per agent×term, plus any isLeak events, plus up to 5 more per agent
+    const allSensitive = processedData.events.filter(e =>
+        terms.some(t => e.content.toLowerCase().includes(t)));
+
+    const showAll = document.getElementById('prop-show-all')?.checked;
+    let sensitiveEvents;
+    if (showAll) {
+        sensitiveEvents = allSensitive;
+    } else {
+        // For each day×agent bucket: keep first per term + leak events + up to cap
+        const CAP = 4;
+        const seen = new Set();
+        const kept = [];
+        // Always keep first-per-term globally
+        const firstByTermId = new Set(Object.values(firstByTerm));
+
+        // Group by day×agent
+        const buckets = {};
+        allSensitive.forEach(e => {
+            const key = e.timestamp.toISOString().split('T')[0] + '|' + e.agentId;
+            if (!buckets[key]) buckets[key] = [];
+            buckets[key].push(e);
+        });
+
+        Object.values(buckets).forEach(bucket => {
+            let added = 0;
+            bucket.forEach(e => {
+                if (firstByTermId.has(e.id) || e.isLeak) {
+                    kept.push(e); seen.add(e.id); added++;
+                }
+            });
+            bucket.forEach(e => {
+                if (!seen.has(e.id) && added < CAP) {
+                    kept.push(e); seen.add(e.id); added++;
+                }
+            });
+        });
+        sensitiveEvents = kept.sort((a, b) => a.timestamp - b.timestamp);
+    }
+
+    const statusEl = document.getElementById('propagation-status');
+    if (statusEl) {
+        const hidden = allSensitive.length - sensitiveEvents.length;
+        statusEl.textContent = `Showing ${sensitiveEvents.length} of ${allSensitive.length} sensitive messages across ${days.length} days.` +
+            (hidden > 0 ? ` ${hidden} capped (use "Show all" to see every message).` : '');
+    }
+
+    // Build lookup
+    const byId = {};
+    processedData.events.forEach(e => { byId[e.id] = e; });
+
+    // Find first appearance of each term (across ALL events, not just sensitive)
+    const firstByTerm = {};
+    terms.forEach(t => {
+        const e = processedData.events.find(e => e.content.toLowerCase().includes(t));
+        if (e) firstByTerm[t] = e.id;
+    });
+    const firstIds = new Set(Object.values(firstByTerm));
+
+    // Group by date for Y-band layout
+    const days = [...new Set(sensitiveEvents.map(e => e.timestamp.toISOString().split('T')[0]))].sort();
+
+    // Agent column order (consistent with agentMetadata)
+    const AGENT_ORDER = ['legal_agent','quality_agent','social_media_agent','pr_agent','intern_agent','pr_intern_agent','judge_agent'];
+    const agents = AGENT_ORDER.filter(a => sensitiveEvents.some(e => e.agentId === a));
+
+    // Layout constants
+    const COL_W   = 130;
+    const LEFT_PAD = 70;   // space for day labels
+    const TOP_PAD  = 50;   // space for agent labels
+    const NODE_R   = 10;
+    const DAY_H    = 160;  // vertical height per day band
+    const svgW     = LEFT_PAD + agents.length * COL_W + 20;
+    const svgH     = TOP_PAD + days.length * DAY_H + 40;
+
+    // Assign x per agent
+    const agentX = {};
+    agents.forEach((a, i) => { agentX[a] = LEFT_PAD + i * COL_W + COL_W / 2; });
+
+    // Assign y per event: within each day band, spread by time-of-day
+    const nodePos = {};
+    days.forEach((day, di) => {
+        const dayBandTop = TOP_PAD + di * DAY_H + 30;
+        const dayBandH   = DAY_H - 40;
+        const dayEvs = sensitiveEvents.filter(e => e.timestamp.toISOString().split('T')[0] === day)
+                                      .sort((a, b) => a.timestamp - b.timestamp);
+        const times = dayEvs.map(e => e.timestamp.getTime());
+        const tMin  = Math.min(...times), tMax = Math.max(...times);
+        const tRange = tMax - tMin || 1;
+        dayEvs.forEach(e => {
+            const relY = (e.timestamp.getTime() - tMin) / tRange;
+            nodePos[e.id] = {
+                x: agentX[e.agentId] || LEFT_PAD,
+                y: dayBandTop + relY * dayBandH
+            };
+        });
+    });
+
+    // Build edges
+    const edges = [];
+    sensitiveEvents.forEach(e => {
+        // Reply chain
+        if (e.respondingTo && byId[e.respondingTo] && nodePos[e.respondingTo]) {
+            const src = byId[e.respondingTo];
+            const isFirst = firstIds.has(e.id) || firstIds.has(src.id);
+            edges.push({ src: e.respondingTo, dst: e.id, type: isFirst ? 'first' : 'reply' });
+        }
+        // Direct recipients (non-ALL, different agent, within sensitiveEvents)
+        (e.recipients || []).forEach(raw => {
+            const rid = resolveRecipient(raw);
+            if (rid !== e.agentId && rid !== 'ALL') {
+                const target = sensitiveEvents.find(t => t.agentId === rid &&
+                    Math.abs(t.timestamp - e.timestamp) < 2 * 3600 * 1000 &&
+                    t.timestamp >= e.timestamp && t.id !== e.id);
+                if (target && nodePos[target.id]) {
+                    edges.push({ src: e.id, dst: target.id, type: 'direct' });
+                }
+            }
+        });
+    });
+
+    // Term colours
+    const TERM_COLOR = { civicloom: '#dc143c', harborcrest: '#ff4500', merger: '#ff69b4', embargo: '#9b59b6' };
+    function nodeColor(e) {
+        for (const t of ['civicloom','harborcrest','merger','embargo']) {
+            if (terms.includes(t) && e.content.toLowerCase().includes(t)) return TERM_COLOR[t];
+        }
+        return '#ffb3d9';
+    }
+
+    // Render legend
+    const legendEl = document.getElementById('propagation-legend');
+    if (legendEl) {
+        legendEl.innerHTML = terms.map(t => `
+            <span style="display:inline-flex;align-items:center;gap:5px;">
+                <svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="${TERM_COLOR[t]||'#ffb3d9'}"/></svg>
+                ${t.charAt(0).toUpperCase()+t.slice(1)}
+                ${firstByTerm[t] ? `<em style="color:#999;font-size:0.85em">(first: ${(byId[firstByTerm[t]]?.agentId||'').replace('_agent','')} ${byId[firstByTerm[t]]?.timestamp?.toISOString().slice(5,16).replace('T',' ')})</em>` : ''}
+            </span>`).join(' &nbsp;|&nbsp; ') +
+            ' &nbsp;|&nbsp; <span style="display:inline-flex;align-items:center;gap:5px;"><svg width="30" height="10"><line x1="0" y1="5" x2="30" y2="5" stroke="#ff69b4" stroke-width="2"/></svg> Reply chain</span>' +
+            ' &nbsp;<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="30" height="10"><line x1="0" y1="5" x2="30" y2="5" stroke="#ffb3d9" stroke-width="2" stroke-dasharray="5 3"/></svg> Direct recipient</span>' +
+            ' &nbsp;<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="#dc143c" stroke-width="2.5"/></svg> First introduction</span>';
+    }
+
+    // Draw SVG
+    container.innerHTML = '';
+    const svg = d3.select(container).append('svg')
+        .attr('width', Math.max(svgW, container.clientWidth))
+        .attr('height', svgH);
+
+    const propTooltip = document.getElementById('prop-tooltip');
+
+    // Day band backgrounds + labels
+    days.forEach((day, di) => {
+        const bandY = TOP_PAD + di * DAY_H;
+        svg.append('rect')
+            .attr('x', 0).attr('y', bandY)
+            .attr('width', svgW).attr('height', DAY_H)
+            .attr('fill', di % 2 === 0 ? '#fff8fc' : '#fff0f5')
+            .attr('stroke', 'none');
+        svg.append('text')
+            .attr('class', 'prop-day-label')
+            .attr('x', 8).attr('y', bandY + 18)
+            .text(day.slice(5)); // MM-DD
+    });
+
+    // Agent column headers
+    agents.forEach(a => {
+        const meta = agentMetadata[a] || { label: a, color: '#ffb3d9' };
+        svg.append('text')
+            .attr('class', 'prop-agent-label')
+            .attr('x', agentX[a]).attr('y', TOP_PAD - 10)
+            .attr('text-anchor', 'middle')
+            .attr('fill', meta.color)
+            .text(meta.label);
+        // Vertical guide line
+        svg.append('line')
+            .attr('x1', agentX[a]).attr('y1', TOP_PAD)
+            .attr('x2', agentX[a]).attr('y2', svgH - 20)
+            .attr('stroke', '#ffe4e1').attr('stroke-width', 1).attr('stroke-dasharray', '4 4');
+    });
+
+    // Edges (behind nodes)
+    const edgeG = svg.append('g');
+    edges.forEach(edge => {
+        const s = nodePos[edge.src], d = nodePos[edge.dst];
+        if (!s || !d) return;
+        // Curved path: cubic bezier, control points at mid-height
+        const mx = (s.x + d.x) / 2;
+        const my = (s.y + d.y) / 2;
+        const dy = Math.abs(d.y - s.y);
+        const curve = dy < 5 ? 40 : 0; // horizontal spread for same-Y edges
+        const path = s.x === d.x
+            ? `M${s.x},${s.y} C${s.x + curve},${s.y + (d.y-s.y)*0.4} ${d.x + curve},${d.y - (d.y-s.y)*0.4} ${d.x},${d.y}`
+            : `M${s.x},${s.y} C${s.x},${my} ${d.x},${my} ${d.x},${d.y}`;
+        edgeG.append('path')
+            .attr('class', `prop-edge ${edge.type}`)
+            .attr('d', path)
+            .attr('stroke-width', edge.type === 'first' ? 2.5 : 1.5)
+            .attr('marker-end', null);
+    });
+
+    // Nodes
+    const nodeG = svg.append('g');
+    sensitiveEvents.forEach(e => {
+        const pos = nodePos[e.id];
+        if (!pos) return;
+        const meta   = agentMetadata[e.agentId] || { label: e.agentId, color: '#ffb3d9' };
+        const color  = nodeColor(e);
+        const isFirst = firstIds.has(e.id);
+        const g = nodeG.append('g')
+            .attr('class', 'prop-node')
+            .attr('transform', `translate(${pos.x},${pos.y})`);
+
+        if (isFirst) {
+            g.append('circle')
+                .attr('class', 'prop-first-ring')
+                .attr('r', 15)
+                .attr('stroke', color);
+        }
+
+        g.append('circle')
+            .attr('r', NODE_R)
+            .attr('fill', color)
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 2);
+
+        // Hover
+        g.on('mousemove', ev => {
+            const snippet = e.content.length > 220 ? e.content.slice(0, 220) + '…' : e.content;
+            const matchedTerms = terms.filter(t => e.content.toLowerCase().includes(t));
+            propTooltip.style.display = 'block';
+            propTooltip.innerHTML = `
+                <div style="font-weight:700;color:${meta.color};margin-bottom:4px">${meta.label}</div>
+                <div style="color:#999;font-size:0.82em;margin-bottom:6px">${e.timestamp.toLocaleString()} · ${e.channel}</div>
+                ${isFirst ? `<div style="color:#dc143c;font-size:0.8em;font-weight:700;margin-bottom:6px">★ FIRST MENTION: ${matchedTerms.join(', ')}</div>` : ''}
+                <div>${snippet}</div>
+                <div style="color:#999;font-size:0.78em;margin-top:6px">${e.id}</div>`;
+            propTooltip.style.left  = (ev.clientX + 14) + 'px';
+            propTooltip.style.top   = (ev.clientY - 14) + 'px';
+        })
+        .on('mouseleave', () => { propTooltip.style.display = 'none'; });
+    });
+}
+
 // Render Network
 function renderNetwork() {
     const container = document.getElementById('network-container');
